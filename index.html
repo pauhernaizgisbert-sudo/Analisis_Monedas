@@ -235,7 +235,7 @@ dialog h2 { margin-top: 0; }
       <select id="a-modelo"></select></div>
     <div class="campo" id="campo-otro" hidden><label for="a-otro">Nombre exacto del modelo</label>
       <input id="a-otro" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="gemini-…"></div>
-    <p class="suave">Si el modelo elegido está saturado o sin cuota, la app prueba sola con los demás de la lista. Todos tienen capa gratuita.</p>
+    <p class="suave">Es el primero que se prueba. Si falla, la app pasa sola a los demás de la lista, todos con capa gratuita. La cuota gratis de cada uno es limitada: mírala en <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">AI Studio</a>.</p>
     <button id="b-probar" style="width:100%">Probar clave y modelo</button>
     <div id="prueba" class="caja" style="margin-top:12px" role="status" hidden></div>
     <h2>Enlaces</h2>
@@ -250,6 +250,7 @@ dialog h2 { margin-top: 0; }
     <div class="campo"><label for="a-tema">Tema</label>
       <select id="a-tema"><option value="oscuro">Oscuro</option><option value="claro">Claro</option></select></div>
     <p class="suave" id="almacen"></p>
+    <p class="suave">Versión 8, 22 de diciembre de 2026</p>
   </section>
 </main>
 
@@ -287,7 +288,7 @@ const MODELOS = { 'gemini-3.8-flash': 'Gemini 3.8 Flash (recomendado)', 'gemini-
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite (más ligero)', 'gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite (más ligero)' };
 const MODELO_DEFECTO = 'gemini-3.8-flash';
 const nombreModelo = id => (MODELOS[id] || id).replace(/ \(.*/, '');
-const MAX_PX = 1024, CALIDAD = 0.85, MINI_PX = 320, ORIGINAL_PX = 2048, MAX_MEGAPIXELES = 64, MAX_ARCHIVO_MB = 40, MAX_COPIA_MB = 250, MAX_TEXTO = 4000, ESPERA_MS = 120000;
+const MAX_PX = 1024, CALIDAD = 0.85, MINI_PX = 320, ORIGINAL_PX = 2048, MAX_MEGAPIXELES = 64, MAX_ARCHIVO_MB = 40, MAX_COPIA_MB = 250, MAX_TEXTO = 4000, ESPERA_MS = 60000;
 const CARAS = ['anverso', 'reverso'];
 const NIVELES = ['alta', 'media', 'baja'];
 
@@ -660,23 +661,28 @@ function claveValida() {
   if (!/^[\x21-\x7e]+$/.test(k)) throw new ErrorApp('API key mal copiada', 'La clave contiene espacios o caracteres no válidos. Vuelve a pegarla en Ajustes.');
   return k;
 }
-async function llama(modelo, metodo, opciones, cancelador) {
-  const clave = claveValida();
+// Códigos propios para fallos que no son de HTTP pero también justifican probar otro modelo.
+const TARDA = 408, NO_VALIDA = 422;
+async function llama(modelo, opciones, senal) {
+  const clave = claveValida(), propio = new AbortController(), cancela = () => propio.abort();
+  if (senal.aborted) throw new DOMException('Cancelado', 'AbortError');
+  senal.addEventListener('abort', cancela, { once: true });
   let agotado = false;
-  const reloj = setTimeout(() => { agotado = true; cancelador.abort(); }, ESPERA_MS);
+  const reloj = setTimeout(() => { agotado = true; propio.abort(); }, ESPERA_MS);
   let r, cuerpo;
   try {
-    r = await fetch(`${API}/${encodeURIComponent(modelo)}${metodo}`, { ...opciones, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, signal: cancelador.signal });
+    r = await fetch(`${API}/${encodeURIComponent(modelo)}:generateContent`, { method: 'POST', body: JSON.stringify(opciones),
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, signal: propio.signal });
     cuerpo = await r.text();
   } catch (e) {
-    if (agotado) throw new ErrorApp('Tiempo de espera agotado', `Gemini no ha respondido en ${ESPERA_MS / 1000} segundos. Las fotos siguen aquí: puedes reintentar.`);
-    if (e.name === 'AbortError') throw e;
-    throw new ErrorApp('Sin conexión con Gemini', 'No se ha podido contactar con la API. Revisa la conexión y reintenta.', String(e));
-  } finally { clearTimeout(reloj); }
+    if (senal.aborted) throw new DOMException('Cancelado', 'AbortError');
+    if (agotado) throw new ErrorApp('Gemini tarda demasiado', `No ha respondido en ${ESPERA_MS / 1000} segundos.`, '', TARDA);
+    throw new ErrorApp('Sin conexión con Gemini', 'No se ha podido contactar con la API. Revisa la conexión y reintenta. Tus fotos siguen aquí.', String(e));
+  } finally { clearTimeout(reloj); senal.removeEventListener('abort', cancela); }
   let json = null;
   try { json = JSON.parse(cuerpo); } catch { /* se trata abajo */ }
   if (!r.ok) throw errorHttp(r.status, json, cuerpo, modelo);
-  if (!json) throw new ErrorApp('Respuesta de la API ilegible', 'Gemini ha devuelto algo que no es JSON.', cuerpo || '(respuesta vacía)');
+  if (!json) throw new ErrorApp('Respuesta de la API ilegible', 'Gemini ha devuelto algo que no es JSON.', cuerpo || '(respuesta vacía)', NO_VALIDA);
   return json;
 }
 function errorHttp(codigo, json, cuerpo, modelo) {
@@ -695,7 +701,10 @@ function errorHttp(codigo, json, cuerpo, modelo) {
   else if (codigo === 403) { t = 'Acceso denegado (403)'; ayuda = 'Revisa los permisos y las restricciones de la clave en Google AI Studio.'; }
   else if (codigo === 404) { t = 'Modelo no encontrado (404)'; ayuda = `Revisa en Ajustes el modelo "${modelo}".`; }
   else if (codigo >= 500) { t = `Gemini no está disponible (${codigo})`; ayuda = 'Es un fallo de Google: reintenta en un momento.'; }
-  return new ErrorApp(t, [ayuda, `Mensaje de Google: ${original}`].filter(Boolean).join(' '), crudo, codigo);
+  const fallo = new ErrorApp(t, [ayuda, `Mensaje de Google: ${original}`].filter(Boolean).join(' '), crudo, codigo);
+  fallo.claveMala = invalida;
+  fallo.cuotaDiaria = codigo === 429 && /PerDay/i.test(crudo);
+  return fallo;
 }
 const pausa = (ms, senal) => new Promise((ok, ko) => {
   if (senal.aborted) return ko(new DOMException('Cancelado', 'AbortError'));
@@ -703,29 +712,46 @@ const pausa = (ms, senal) => new Promise((ok, ko) => {
   const t = setTimeout(() => { senal.removeEventListener('abort', cancela); ok(); }, ms);
   senal.addEventListener('abort', cancela, { once: true });
 });
-// Saturación (5xx): un reintento con el modelo elegido y luego los demás. Sin cuota (429): pasa al siguiente.
-async function llamaConAlternativas(metodo, opciones, cancelador, avisa) {
-  const elegido = modeloActual(), fallos = [];
-  for (const modelo of [elegido, ...Object.keys(MODELOS).filter(m => m !== elegido)]) {
-    for (let intento = 1; ; intento++) {
-      try { return { json: await llama(modelo, metodo, opciones, cancelador), modelo }; }
-      catch (e) {
-        const saturado = e.codigo >= 500, alternativo = modelo !== elegido;
-        if (!saturado && e.codigo !== 429 && !(alternativo && [400, 403, 404].includes(e.codigo))) throw e;
-        fallos.push({ modelo, e });
-        if (saturado && !alternativo && intento === 1) {
-          avisa(`${nombreModelo(modelo)} está saturado. Reintentando…`);
-          await pausa(2500, cancelador.signal);
-          continue;
-        }
-        avisa(`${nombreModelo(modelo)} no puede responder ahora. Probando con otro modelo…`);
-        break;
+// Modelos que han fallado hace poco: se dejan para el final y así no se pierde tiempo ni cuota con ellos.
+const descanso = {
+  lee() { try { return JSON.parse(ajuste.lee('descanso', '{}')) || {}; } catch { return {}; } },
+  activo(m) { return (this.lee()[m] || 0) > Date.now(); },
+  pon(m, ms) { const d = this.lee(); if (ms) d[m] = Date.now() + ms; else delete d[m]; ajuste.pon('descanso', JSON.stringify(d)); }
+};
+function hastaRenovarCuota() { // Google renueva la cuota diaria a medianoche, hora del Pacífico
+  const [h, m, s] = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles' }).split(':').map(Number);
+  return (86400 - (h % 24 * 3600 + m * 60 + s)) * 1000;
+}
+function apuntaFallo(modelo, e) {
+  if (e.codigo === 429) descanso.pon(modelo, e.cuotaDiaria ? hastaRenovarCuota() : 60000);
+  else if (e.codigo >= 500 || e.codigo === TARDA) descanso.pon(modelo, 10 * 60000);
+}
+const motivo = e => e.codigo === 429 ? (e.cuotaDiaria ? 'sin cuota hoy' : 'sin cuota por ahora') : e.codigo >= 500 ? `saturado, ${e.codigo}`
+  : e.codigo === TARDA ? 'tarda demasiado' : e.codigo === NO_VALIDA ? 'respuesta no válida' : `error ${e.codigo}`;
+// Ante cualquier fallo del modelo pasa al siguiente. Si todos fallan, da una segunda y última vuelta a los saturados.
+async function llamaConAlternativas(opciones, senal, avisa) {
+  const elegido = modeloActual(), fallos = new Map();
+  let cola = [elegido, ...Object.keys(MODELOS).filter(m => m !== elegido)];
+  cola = [...cola.filter(m => !descanso.activo(m)), ...cola.filter(m => descanso.activo(m))];
+  for (let vuelta = 1; vuelta <= 2 && cola.length; vuelta++) {
+    if (vuelta === 2) { avisa('Todos los modelos están saturados. Último intento en unos segundos…'); await pausa(6000, senal); }
+    for (const modelo of cola) {
+      avisa(`Mirando las fotos con ${nombreModelo(modelo)}…`);
+      try {
+        const r = interpreta(await llama(modelo, opciones, senal));
+        r.moneda.modelo = modelo;
+        descanso.pon(modelo, 0);
+        return r;
+      } catch (e) {
+        if (!e.codigo || e.claveMala) throw e; // cancelado, sin conexión o clave incorrecta: cambiar de modelo no ayuda
+        fallos.set(modelo, e); apuntaFallo(modelo, e);
       }
     }
+    cola = cola.filter(m => fallos.get(m).codigo >= 500);
   }
-  const { e } = fallos[0], probados = [...new Set(fallos.map(f => `${nombreModelo(f.modelo)} (${f.e.codigo})`))];
-  throw new ErrorApp(e.titulo, `${e.message.replace(/[^.]$/, "$&.")} Ningún modelo ha respondido: ${probados.join(', ')}. Tus fotos siguen aquí.`,
-    fallos.map(f => `${f.modelo}\n${f.e.detalle}`).join('\n\n'), e.codigo);
+  const e = fallos.get(elegido);
+  throw new ErrorApp(e.titulo, `${e.message.replace(/[^.]$/, '$&.')} Ningún modelo ha respondido: ${[...fallos].map(([m, f]) => `${nombreModelo(m)} (${motivo(f)})`).join(', ')}. Tus fotos siguen aquí.`,
+    [...fallos].map(([m, f]) => `${m}: ${f.message}\n${f.detalle}`).join('\n\n'), e.codigo);
 }
 async function identifica(fotos, cancelador, avisa) {
   const parts = [];
@@ -734,35 +760,29 @@ async function identifica(fotos, cancelador, avisa) {
     { inlineData: { mimeType: 'image/jpeg', data: fotos[c].slice(fotos[c].indexOf(',') + 1) } });
   const faltan = CARAS.filter(c => !fotos[c]);
   parts.push({ text: 'Identifica esta moneda.' + (faltan.length ? ` No hay foto del ${faltan[0]}: tenlo en cuenta en la confianza.` : '') });
-  const { json, modelo } = await llamaConAlternativas(':generateContent', {
-    method: 'POST',
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
-      contents: [{ role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', responseJsonSchema: ESQUEMA }
-    })
-  }, cancelador, avisa);
-  const r = interpreta(json);
-  r.moneda.modelo = modelo;
-  return r;
+  return llamaConAlternativas({
+    systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig: { responseMimeType: 'application/json', responseJsonSchema: ESQUEMA }
+  }, cancelador.signal, avisa);
 }
 function interpreta(json) {
   const crudo = JSON.stringify(json, null, 2);
   const bloqueo = json.promptFeedback && json.promptFeedback.blockReason;
-  if (bloqueo) throw new ErrorApp('Gemini ha bloqueado la petición', `Motivo indicado por la API: ${bloqueo}.`, crudo);
+  if (bloqueo) throw new ErrorApp('Gemini ha bloqueado la petición', `Motivo indicado por la API: ${bloqueo}.`, crudo, NO_VALIDA);
   const cand = json.candidates && json.candidates[0];
-  if (!cand) throw new ErrorApp('Gemini no ha devuelto resultado', 'La respuesta no contiene ningún candidato.', crudo);
+  if (!cand) throw new ErrorApp('Gemini no ha devuelto resultado', 'La respuesta no contiene ningún candidato.', crudo, NO_VALIDA);
   const salida = ((cand.content && cand.content.parts) || []).filter(p => !p.thought && p.text).map(p => p.text).join('');
   if (cand.finishReason && cand.finishReason !== 'STOP')
-    throw new ErrorApp('Respuesta incompleta de Gemini', `La generación terminó con "${cand.finishReason}". Reintenta.`, salida || crudo);
+    throw new ErrorApp('Respuesta incompleta de Gemini', `La generación terminó con "${cand.finishReason}". Reintenta.`, salida || crudo, NO_VALIDA);
   let d;
   try { d = JSON.parse(salida); }
-  catch (e) { throw new ErrorApp('JSON mal formado', `Gemini ha devuelto un JSON que no se puede leer: ${e.message}`, salida || crudo); }
-  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new ErrorApp('JSON mal formado', 'Se esperaba un objeto con los datos de la moneda.', salida);
+  catch (e) { throw new ErrorApp('JSON mal formado', `Gemini ha devuelto un JSON que no se puede leer: ${e.message}`, salida || crudo, NO_VALIDA); }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new ErrorApp('JSON mal formado', 'Se esperaba un objeto con los datos de la moneda.', salida, NO_VALIDA);
   const faltan = ESQUEMA.required.filter(k => !(k in d));
-  if (faltan.length) throw new ErrorApp('JSON incompleto', `Faltan estos campos en la respuesta: ${faltan.join(', ')}.`, salida);
+  if (faltan.length) throw new ErrorApp('JSON incompleto', `Faltan estos campos en la respuesta: ${faltan.join(', ')}.`, salida, NO_VALIDA);
   if (typeof d.identificable !== 'boolean' || !NIVELES.includes(d.confianza))
-    throw new ErrorApp('JSON con valores no válidos', '"identificable" o "confianza" no tienen un valor permitido.', salida);
+    throw new ErrorApp('JSON con valores no válidos', '"identificable" o "confianza" no tienen un valor permitido.', salida, NO_VALIDA);
   const m = limpia(d);
   if (m.anio_gregoriano === m.anio) m.anio_gregoriano = '';
   return { moneda: m, identificable: d.identificable, motivo: texto(d.motivo), crudo: salida };
@@ -1180,13 +1200,18 @@ $('b-ver').onclick = () => {
   $('b-ver').textContent = oculta ? 'Ocultar' : 'Ver';
 };
 $('b-probar').onclick = async () => {
-  const caja = $('prueba');
+  const caja = $('prueba'), m = modeloActual();
   $('b-probar').disabled = true;
   caja.className = 'caja'; caja.textContent = 'Comprobando…'; caja.hidden = false;
   try {
-    const j = await llama(modeloActual(), '', {}, new AbortController());
-    caja.textContent = `Clave y modelo correctos: ${j.displayName || modeloActual()}.`;
-  } catch (e) { caja.className = 'caja error'; pintaError(caja, e); }
+    await llama(m, { contents: [{ role: 'user', parts: [{ text: 'Responde solo: OK' }] }] }, new AbortController().signal);
+    descanso.pon(m, 0);
+    caja.textContent = `Todo correcto: ${nombreModelo(m)} responde ahora mismo.`;
+  } catch (e) {
+    apuntaFallo(m, e);
+    if (e.codigo === 429 || e.codigo >= 500 || e.codigo === TARDA) e.message = `Tu clave funciona, pero ${nombreModelo(m)} no está disponible (${motivo(e)}). Al identificar, la app usará otro modelo. ${e.message}`;
+    caja.className = 'caja error'; pintaError(caja, e);
+  }
   $('b-probar').disabled = false;
 };
 async function pintaPermiso() {
