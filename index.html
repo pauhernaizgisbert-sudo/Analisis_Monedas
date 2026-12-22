@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; manifest-src data: blob:; connect-src https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; manifest-src data: blob:; connect-src https://generativelanguage.googleapis.com; worker-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types monedas">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#2b1a11">
 <meta name="mobile-web-app-capable" content="yes">
@@ -156,6 +156,26 @@ summary { cursor: pointer; padding: 12px 0; }
 .renglon select { padding-left: 0; text-overflow: ellipsis; color-scheme: light; }
 .renglon option { background: #f3e9d4; color: #24160a; }
 .renglon .origen { grid-column: 2; margin: -6px 0 10px 4px; font-size: .85rem; color: var(--tinta-suave); }
+.renglon input[type=date] { color-scheme: light; min-width: 0; }
+.compara { margin: 10px 0 0; font-family: var(--romana); font-style: italic; }
+/* Series: etiqueta de papel que se abre y enseña su bandeja */
+.serie { margin-bottom: 14px; }
+.serie summary { display: block; padding: 12px 16px 14px; color: var(--tinta); border-radius: 2px; background: var(--hoja) var(--papel); background-blend-mode: multiply; box-shadow: 0 1px 1px rgba(0,0,0,.4), 0 4px 10px rgba(0,0,0,.42); }
+.serie summary::-webkit-details-marker { display: none; }
+.serie .cabeza { display: flex; justify-content: space-between; gap: 12px; font: 700 1.08rem/1.3 var(--romana); }
+.serie .cabeza :last-child { flex: none; }
+.serie .barra-serie { display: block; height: 7px; margin: 8px 0; border-radius: 4px; background: rgba(74,52,28,.2); overflow: hidden; }
+.serie .barra-serie span { display: block; height: 100%; background: linear-gradient(#d9b35f, #a87729); }
+.serie .faltan { font-size: .92rem; color: var(--tinta-suave); }
+.serie .lista { grid-template-columns: repeat(4, 1fr); gap: 16px 12px; margin-bottom: 8px; padding: 20px 16px 16px; }
+.serie .lista.ancha { grid-template-columns: repeat(3, 1fr); }
+.casilla { display: block; width: 100%; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; font: 400 .92rem/1.25 var(--romana); text-align: center; text-decoration: none; color: #fbecd8; text-shadow: 0 1px 2px rgba(25,6,2,.95); }
+.casilla .hoyo { margin-bottom: 7px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+.casilla.falta { color: rgba(251,236,216,.78); }
+.serie .fila { margin-bottom: 6px; }
+.igual { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.igual img { width: 64px; height: 64px; flex: none; border-radius: 50%; object-fit: cover; }
+.igual span { display: block; font-size: .9rem; opacity: .85; }
 .duda { display: none; color: var(--duda); }
 .dudoso .duda { display: block; }
 .mas { width: 100%; margin-top: 12px; }
@@ -193,6 +213,8 @@ dialog h2 { margin-top: 0; }
 .mandos .primario { background-color: #c79c4a; border-color: transparent; color: #2a1905; }
 .mandos button:not(.primario):not(.disparo):active { background: #2c2520; }
 .mandos input[type=range] { padding: 0; min-height: 40px; border: 0; background: transparent; accent-color: #d3a64f; }
+.regla { display: grid; grid-template-columns: 76px 1fr auto; align-items: center; gap: 10px; }
+.regla button { min-height: 44px; padding: 6px 12px; }
 .mandos label { color: #cbbdb0; margin: 0; }
 .barra { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
 .disparo { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #14110f !important; background: #f4ece4; box-shadow: 0 0 0 3px #f4ece4; }
@@ -228,13 +250,20 @@ dialog h2 { margin-top: 0; }
       <div id="form-nueva" class="papel"></div>
       <button id="b-guardar" class="primario grande">Guardar en mi colección</button>
     </div>
+    <p style="margin-top:14px"><button class="b-instalar" style="width:100%" hidden>Instalar la app en el móvil</button></p>
     <p style="margin-top:14px"><button id="b-limpiar" class="peligro" style="width:100%" hidden>Descartar y empezar de nuevo</button></p>
   </section>
 
   <!-- COLECCIÓN -->
   <section id="v-coleccion" hidden>
     <h1>Mi colección</h1>
+    <div id="aviso-copia" class="caja" role="status" hidden>
+      <p><strong id="aviso-copia-titulo"></strong></p>
+      <p>Tu colección solo está en este dispositivo: si se borran los datos del navegador, se pierde. Haz una copia y guárdala fuera, por ejemplo en Drive.</p>
+      <div class="fila"><button id="b-copia">Hacer copia</button><button id="b-copia-luego">Ahora no</button></div>
+    </div>
     <div class="campo"><input id="buscar" type="search" aria-label="Buscar en la colección" placeholder="Buscar país, año, club…" autocomplete="off"></div>
+    <a class="boton" href="#series" style="width:100%;margin-bottom:14px">Series por completar</a>
     <div class="orden" id="orden">
       <div><label for="o-orden">Ordenar por</label><select id="o-orden"></select></div>
       <div><label for="o-ver">Mostrar</label><select id="o-ver"></select></div>
@@ -243,15 +272,40 @@ dialog h2 { margin-top: 0; }
     <button id="b-quitar" style="width:100%;margin-bottom:14px" hidden>Quitar filtros</button>
     <p class="suave" id="recuento" role="status"></p>
     <p id="total"></p>
+    <p class="suave" id="pagado"></p>
     <div id="faltan" class="caja" hidden><p id="faltan-texto"></p><button id="b-valorar" style="width:100%">Completar con Gemini</button></div>
     <div class="lista" id="lista"></div>
     <h2>Copia de seguridad</h2>
     <p class="suave">El JSON lo guarda todo, fotos incluidas. El CSV lleva solo los datos, para abrirlo en una hoja de cálculo.</p>
+    <p class="suave" id="copia-estado" role="status"></p>
     <div class="pila">
       <div class="fila"><button id="b-json">Exportar JSON</button><button id="b-csv">Exportar CSV</button></div>
       <button id="b-importar">Importar JSON o CSV</button>
       <input type="file" id="f-importar" accept=".json,.csv,application/json,text/csv,text/comma-separated-values,text/plain" hidden>
     </div>
+  </section>
+
+  <!-- SERIES -->
+  <section id="v-series" hidden>
+    <h1>Series por completar</h1>
+    <h2>Mis series</h2>
+    <p class="suave" id="series-vacio">Crea una con las piezas que buscas: los jugadores de un club, los años de una moneda… La app marca sola las que ya tienes.</p>
+    <div id="series-mias"></div>
+    <button id="b-serie" style="width:100%">Crear una serie</button>
+    <h2>Euros por país</h2>
+    <p class="suave" id="euros-resumen"></p>
+    <div id="series-euros"></div>
+    <p class="suave" id="euros-sin"></p>
+    <a class="boton" href="#coleccion" style="width:100%">Volver a la colección</a>
+  </section>
+  <section id="v-serie" hidden>
+    <h1 id="s-titulo"></h1>
+    <div class="campo"><label for="s-nombre">Nombre</label><input id="s-nombre" maxlength="80" autocomplete="off" placeholder="Valencia CF, 5 pesetas de Franco…"></div>
+    <div class="campo"><label for="s-comun">Palabras que comparten todas (opcional)</label><input id="s-comun" maxlength="100" autocomplete="off" placeholder="Valencia"></div>
+    <div class="campo"><label for="s-texto">Piezas, una por línea</label><textarea id="s-texto" rows="6" maxlength="8000" autocomplete="off" placeholder="Kempes&#10;Claramunt&#10;1949-1957"></textarea></div>
+    <p class="suave">Una pieza cuenta como conseguida si su país, valor, personaje, colección, año o ceca contienen esas palabras. "1949-1957" añade todos los números de en medio.</p>
+    <p id="s-resultado" role="status"></p>
+    <div class="fila"><a class="boton primario" href="#series">Listo</a><button id="b-serie-borrar" class="peligro">Borrar serie</button></div>
   </section>
 
   <!-- DETALLE -->
@@ -291,8 +345,13 @@ dialog h2 { margin-top: 0; }
     <h2>Aspecto</h2>
     <div class="campo"><label for="a-tema">Tema</label>
       <select id="a-tema"><option value="oscuro">Oscuro</option><option value="claro">Claro</option></select></div>
+    <h2>Instalar la app</h2>
+    <p class="suave" id="instalar-texto" role="status"></p>
+    <button class="b-instalar primario" style="width:100%" hidden>Instalar en este dispositivo</button>
+    <h2>Sin conexión</h2>
+    <p class="suave" id="offline" role="status"></p>
     <p class="suave" id="almacen"></p>
-    <p class="suave">Versión 11, 22 de diciembre de 2026</p>
+    <p class="suave">Versión 13, 22 de diciembre de 2026</p>
   </section>
 </main>
 
@@ -312,10 +371,11 @@ dialog h2 { margin-top: 0; }
   </div>
 </dialog>
 <dialog id="d-encuadre" class="pantalla" aria-label="Ajustar foto">
-  <p class="aviso-superior">Mueve y amplía la foto hasta que la moneda llene el círculo.</p>
+  <p class="aviso-superior">Mueve, amplía y gira la foto hasta que la moneda llene el círculo y quede derecha.</p>
   <div class="zona" id="enc-zona"><div class="guia"></div></div>
   <div class="mandos">
-    <div><label for="enc-zoom">Tamaño</label><input type="range" id="enc-zoom" min="0" max="100" step="0.5"></div>
+    <div class="regla"><label for="enc-zoom">Tamaño</label><input type="range" id="enc-zoom" min="0" max="100" step="0.5"></div>
+    <div class="regla"><label for="enc-giro">Enderezar</label><input type="range" id="enc-giro" min="-45" max="45" step="0.5"><button id="enc-cuarto" aria-label="Girar un cuarto de vuelta">⟳ 90°</button></div>
     <div class="fila"><button id="enc-cancelar">Cancelar</button><button id="enc-aceptar" class="primario">Usar foto</button></div>
   </div>
 </dialog>
@@ -330,7 +390,7 @@ const MODELOS = { 'gemini-4-hydrogen': 'Gemini 4 Hydrogen (recomendado)', 'gemin
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite (más ligero)', 'gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite (más ligero)' };
 const MODELO_DEFECTO = 'gemini-4-hydrogen';
 const nombreModelo = id => (MODELOS[id] || id).replace(/ \(.*/, '');
-const MAX_PX = 1024, CALIDAD = 0.85, MINI_PX = 320, ORIGINAL_PX = 2048, MAX_MEGAPIXELES = 64, MAX_ARCHIVO_MB = 40, MAX_COPIA_MB = 250, MAX_TEXTO = 4000, ESPERA_MS = 60000;
+const MAX_PX = 1024, CALIDAD = 0.85, CALIDAD_REAJUSTE = 0.92, MINI_PX = 320, ORIGINAL_PX = 2048, MAX_MEGAPIXELES = 64, MAX_ARCHIVO_MB = 40, MAX_COPIA_MB = 250, MAX_TEXTO = 4000, ESPERA_MS = 60000;
 const CARAS = ['anverso', 'reverso'];
 const NIVELES = ['alta', 'media', 'baja'];
 
@@ -351,9 +411,13 @@ const CAMPOS = [
   { id: 'estado', nombre: 'Estado', largo: true, desc: 'Conservación aproximada en escala española (RC, BC, MBC, EBC, SC) y el motivo visible, en una frase.' },
   { id: 'precio', nombre: 'Precio estimado', calculado: true },
   { id: 'rareza', nombre: 'Rareza', opciones: RAREZAS, calculado: true },
-  { id: 'notas', nombre: 'Notas', largo: true, desc: 'Notas visuales breves: leyendas leídas, diseño, variantes posibles, daños y qué convendría comprobar.' }
+  { id: 'notas', nombre: 'Notas', largo: true, desc: 'Notas visuales breves: leyendas leídas, diseño, variantes posibles, daños y qué convendría comprobar.' },
+  // Los de compra los escribe el usuario: nunca se piden a Gemini ni se le envían.
+  { id: 'pagado', nombre: 'Pagado (€)', modo: 'decimal', compra: true, calculado: true },
+  { id: 'fecha_compra', nombre: 'Fecha', fecha: true, compra: true, calculado: true },
+  { id: 'lugar_compra', nombre: 'Lugar', compra: true, calculado: true }
 ];
-const IDS = CAMPOS.map(c => c.id);
+const IDS = CAMPOS.map(c => c.id), COMPRA = CAMPOS.filter(c => c.compra).map(c => c.id);
 // Campos que se enseñan aunque estén vacíos, según el tipo. Los demás solo aparecen si tienen dato.
 const BASICOS = { circulacion: ['pais', 'denominacion', 'anio'], conmemorativa: ['pais', 'denominacion', 'anio', 'tema'], antigua: ['pais', 'denominacion', 'personaje'],
   medalla: ['tema', 'personaje'], ficha: ['tema', 'denominacion'], otra: ['pais', 'tema'], '': ['pais', 'denominacion', 'anio'] };
@@ -430,7 +494,7 @@ const ESQUEMA = {
     composicion_origen: { type: 'string', enum: ['oficial', 'estimada'] },
     ...ESQUEMA_VALOR,
     confianza: { type: 'string', enum: NIVELES },
-    campos_dudosos: { type: 'array', items: { type: 'string', enum: IDS } }
+    campos_dudosos: { type: 'array', items: { type: 'string', enum: IDS.filter(k => !COMPRA.includes(k)) } }
   }
 };
 ESQUEMA.required = Object.keys(ESQUEMA.properties);
@@ -684,7 +748,7 @@ $('cam-luz').onclick = intenta(async () => {
 // Mide el desenfoque de toda la foto, y la luz y los reflejos dentro del círculo. El desenfoque compara los bordes más marcados a escala
 // fina y a escala gruesa: en una foto enfocada son parecidos; en una movida o desenfocada los finos desaparecen.
 // Una moneda gastada conserva el canto, las rayas y la textura del metal, así que no cuenta como borrosa.
-function mideFoto(c) {
+function mideFoto(c, soloCirculo) {
   const N = 400, M = 17, m = el('canvas', { width: N, height: N }), g = m.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingQuality = 'high';
   g.drawImage(c, 0, 0, N, N);
@@ -694,8 +758,9 @@ function mideFoto(c) {
   for (let i = 0, k = 0; i < gris.length; i++, k += 4) {
     gris[i] = 0.299 * px[k] + 0.587 * px[k + 1] + 0.114 * px[k + 2];
     const x = i % N, y = i / N | 0;
-    if (x >= M && y >= M && x < N - M && y < N - M) zona.push(i);
-    if ((x - N / 2) ** 2 + (y - N / 2) ** 2 > (N * 0.46) ** 2) continue;
+    const dentro = (x - N / 2) ** 2 + (y - N / 2) ** 2 <= (N * 0.46) ** 2;
+    if (soloCirculo ? dentro : x >= M && y >= M && x < N - M && y < N - M) zona.push(i);
+    if (!dentro) continue;
     n++; luz += gris[i]; if (gris[i] > 250) quemados++;
   }
   const suaviza = (a, s) => { // gaussiana en dos pasadas; el margen M no se usa
@@ -719,8 +784,8 @@ function mideFoto(c) {
   return { nitidez: grueso < 3 ? 1 : marcado(a, b) / grueso, luz: luz / n, quemados: quemados / n };
 }
 // Umbrales prudentes: ante la duda no se avisa, porque Gemini también revisa la foto.
-function revisaFoto(c, lado) {
-  const f = [], { nitidez, luz, quemados } = mideFoto(c);
+function revisaFoto(c, lado, girada) {
+  const f = [], { nitidez, luz, quemados } = mideFoto(c, girada);
   if (lado < 320) f.push(['La moneda se ve muy pequeña', 'Quedan pocos detalles para leer las letras y el año. Acerca más el móvil.']);
   else if (nitidez < 0.24) f.push(['La foto parece borrosa', 'Aleja el móvil unos 15 cm, espera a que enfoque y amplía después con el círculo.']);
   if (luz < 35) f.push(['La foto está muy oscura', 'Busca más luz o enciende la luz de la cámara.']);
@@ -741,9 +806,10 @@ function preguntaFoto(fallos, galeria) {
 }
 
 /* ========== Encuadre circular ========== */
-// x, y: desplazamiento del centro de la foto respecto al centro del círculo. s: escala en pantalla.
+// x, y: desplazamiento del centro de la foto respecto al centro del círculo, medido sobre la foto sin girar. s: escala en pantalla.
+// La foto gira alrededor del centro del círculo: cuartos de vuelta más los grados del control.
 let enc = null;
-function encuadra(imagen, lado, textoCancelar, otraFoto) {
+function encuadra(imagen, lado, textoCancelar, otraFoto, revisar = true) {
   return new Promise(ok => {
     if (enc) terminaEncuadre(null);
     const z = $('enc-zona');
@@ -751,17 +817,19 @@ function encuadra(imagen, lado, textoCancelar, otraFoto) {
     $('enc-cancelar').textContent = textoCancelar;
     $('d-encuadre').showModal();
     const d = ponGuia(z), corto = Math.min(imagen.width, imagen.height);
-    enc = { imagen, d, corto, x: 0, y: 0, s: d / Math.min(corto, lado || corto), dedos: new Map(), ok, otraFoto };
+    enc = { imagen, d, corto, x: 0, y: 0, cuartos: 0, s: d / Math.min(corto, lado || corto), dedos: new Map(), ok, otraFoto, revisar };
+    $('enc-giro').value = 0;
     pintaEncuadre();
   });
 }
+const giro = () => enc.cuartos * 90 + Number($('enc-giro').value);
 const limitesZoom = () => { const min = enc.d / enc.corto; return [min, Math.max(min * 4, enc.d / 250)]; };
 function pintaEncuadre() {
   const { imagen: i, d } = enc, [min, max] = limitesZoom();
   enc.s = Math.min(max, Math.max(min, enc.s));
   const mx = (i.width * enc.s - d) / 2, my = (i.height * enc.s - d) / 2;
   enc.x = Math.min(mx, Math.max(-mx, enc.x)); enc.y = Math.min(my, Math.max(-my, enc.y));
-  i.style.transform = `translate(${enc.x - i.width * enc.s / 2}px, ${enc.y - i.height * enc.s / 2}px) scale(${enc.s})`;
+  i.style.transform = `rotate(${giro()}deg) translate(${enc.x - i.width * enc.s / 2}px, ${enc.y - i.height * enc.s / 2}px) scale(${enc.s})`;
   $('enc-zoom').value = 100 * Math.log(enc.s / min) / Math.log(max / min);
 }
 function ampliaEncuadre(s, px = 0, py = 0) {
@@ -778,7 +846,8 @@ function terminaEncuadre(resultado) {
 }
 {
   const z = $('enc-zona');
-  const punto = e => { const r = z.getBoundingClientRect(); return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }; };
+  const punto = e => { const r = z.getBoundingClientRect(); const x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, a = -giro() * Math.PI / 180;
+    return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) }; }; // en los ejes de la foto
   const resumen = () => { const p = [...enc.dedos.values()]; return p.length < 2 ? { ...p[0], sep: 0 }
     : { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, sep: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }; };
   z.addEventListener('pointerdown', e => { if (enc && enc.dedos.size < 2) { z.setPointerCapture(e.pointerId); enc.dedos.set(e.pointerId, punto(e)); } });
@@ -792,16 +861,31 @@ function terminaEncuadre(resultado) {
   z.addEventListener('wheel', e => { if (!enc) return; e.preventDefault(); const p = punto(e); ampliaEncuadre(enc.s * Math.exp(-e.deltaY / 500), p.x, p.y); }, { passive: false });
 }
 $('enc-zoom').oninput = () => { const [min, max] = limitesZoom(); ampliaEncuadre(min * Math.pow(max / min, $('enc-zoom').value / 100)); };
+$('enc-giro').oninput = () => { if (enc) pintaEncuadre(); };
+$('enc-cuarto').onclick = () => { if (enc) { enc.cuartos = (enc.cuartos + 1) % 4; pintaEncuadre(); } };
 $('d-encuadre').addEventListener('close', () => { if (!$('d-encuadre').open) terminaEncuadre(null); });
 $('enc-cancelar').onclick = () => terminaEncuadre(null);
+// Color medio de las esquinas del recorte, casi siempre el fondo sobre el que está la moneda.
+function colorFondo(imagen, x0, y0, lado) {
+  const c = el('canvas', { width: 8, height: 8 }), g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(imagen, x0 - lado / 2, y0 - lado / 2, lado, lado, 0, 0, 8, 8);
+  const px = g.getImageData(0, 0, 8, 8).data, media = k => Math.round([0, 7, 56, 63].reduce((t, i) => t + px[i * 4 + k], 0) / 4);
+  const color = `rgb(${media(0)}, ${media(1)}, ${media(2)})`;
+  libera(c);
+  return color;
+}
 $('enc-aceptar').onclick = intenta(async () => {
   if (!enc) return;
   const actual = enc;
   const { imagen: i, d, s, x, y } = enc, lado = d / s, t = Math.max(1, Math.min(MAX_PX, Math.round(lado)));
   const c = el('canvas', { width: t, height: t }), g = c.getContext('2d');
   g.imageSmoothingQuality = 'high';
-  g.drawImage(i, i.width / 2 - x / s - lado / 2, i.height / 2 - y / s - lado / 2, lado, lado, 0, 0, t, t);
-  const fallos = revisaFoto(c, lado);
+  const a = giro(), k = t / lado, x0 = i.width / 2 - x / s, y0 = i.height / 2 - y / s; // x0, y0: punto de la foto en el centro del círculo
+  if (a % 90) { g.fillStyle = colorFondo(i, x0, y0, lado); g.fillRect(0, 0, t, t); } // las esquinas pueden quedar fuera de la foto
+  g.translate(t / 2, t / 2); g.rotate(a * Math.PI / 180); g.scale(k, k);
+  g.drawImage(i, -x0, -y0);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const fallos = actual.revisar ? revisaFoto(c, lado, a % 90 !== 0) : [];
   if (fallos.length) {
     const que = await preguntaFoto(fallos, actual.otraFoto);
     if (que !== 'usar' || enc !== actual) { // cerrar el aviso devuelve al ajuste
@@ -810,7 +894,7 @@ $('enc-aceptar').onclick = intenta(async () => {
       return;
     }
   }
-  terminaEncuadre(aJpeg(c, CALIDAD));
+  terminaEncuadre(aJpeg(c, actual.revisar ? CALIDAD : CALIDAD_REAJUSTE));
 });
 addEventListener('resize', () => {
   if ($('d-camara').open) ponGuia($('cam-zona'));
@@ -968,6 +1052,17 @@ function leePrecio(t) {
   }).filter(Number.isFinite).slice(0, 2);
   return n.length ? [Math.min(...n), Math.max(...n)] : null;
 }
+const horquilla = (a, b) => { const [x, y] = [a, b].map(n => euros(n < 10 ? Math.round(n * 100) / 100 : Math.round(n))); return x === y ? x : `${x}-${y}`; };
+// Una sola cantidad: "3,50", "3.50 €" o "0" si fue un regalo. null si no se entiende.
+const cantidad = t => { const n = /^\s*€?\s*\d[\d.,]*\s*(€|euros?)?\s*$/i.test(texto(t)) && leePrecio(t); return n ? n[0] : null; };
+function comparaCompra(m) {
+  if (!m.pagado) return '';
+  const p = cantidad(m.pagado), v = leePrecio(m.precio);
+  if (p === null) return 'Escribe solo la cantidad en euros, por ejemplo 3,50.';
+  if (!v) return 'Cuando la pieza tenga un precio estimado, aquí verás la comparación.';
+  const [a, b] = v, valor = `el valor orientativo (${horquilla(a, b)} €)`;
+  return p < a ? `Pagaste ${horquilla(a - p, b - p)} € menos que ${valor}.` : p > b ? `Pagaste ${horquilla(p - b, p - a)} € más que ${valor}.` : `Lo que pagaste está dentro d${valor}.`;
+}
 function valorModelo(d, m) {
   const v = { precio: '', precio_origen: '', rareza: '', rareza_origen: '', valorada: new Date().toISOString() };
   let [a, b] = [d.precio_min, d.precio_max];
@@ -1008,17 +1103,23 @@ async function valora(piezas, senal, avisa) {
 
 /* ========== Composición ========== */
 // Euros de circulación: anexo I del Reglamento (UE) 729/2014.
-const ZONA_EURO = 'alemania austria belgica bulgaria chipre croacia eslovaquia eslovenia espana estonia finlandia francia grecia irlanda italia letonia lituania luxemburgo malta paises bajos portugal andorra monaco san marino vaticano';
+// Países con monedas de euro propias (Comisión Europea, 2026). A la derecha, otras formas de escribirlos.
+const PAISES_EURO = { Alemania: ['republica federal de alemania', 'rfa'], Andorra: [], Austria: [], 'Bélgica': [], Bulgaria: [], Chipre: [], Croacia: [], Eslovaquia: ['republica eslovaca'], Eslovenia: [], 'España': [],
+  Estonia: [], Finlandia: [], Francia: ['republica francesa'], Grecia: ['republica helenica'], Irlanda: [], Italia: ['republica italiana'], Letonia: [], Lituania: [], Luxemburgo: ['gran ducado de luxemburgo'], Malta: [], 'Mónaco': [],
+  'Países Bajos': ['holanda', 'reino de los paises bajos'], Portugal: ['republica portuguesa'], 'San Marino': [], Vaticano: ['santa sede', 'estado de la ciudad del vaticano'] };
+const ALIAS_EURO = new Map(Object.entries(PAISES_EURO).flatMap(([p, otros]) => [normaliza(p), ...otros].map(x => [x, p])));
+const paisEuro = m => { const p = normaliza(m.pais).replace(/\(.*/, '').trim(); return ALIAS_EURO.get(p) || ALIAS_EURO.get(p.replace(/^(ciudad del|principado de|reino de|republica de|serenisima republica de) /, '')) || ''; };
 const ORO_NORDICO = '89 % cobre, 5 % aluminio, 5 % cinc, 1 % estaño (oro nórdico)', ACERO = 'Acero recubierto de cobre (la norma no fija porcentajes)';
 const EUROS = { '2e': 'Anillo: 75 % cobre, 25 % níquel\nCentro: dos caras de 75 % cobre, 20 % cinc, 5 % níquel, sobre un núcleo de níquel',
   '1e': 'Anillo: 75 % cobre, 20 % cinc, 5 % níquel\nCentro: dos caras de 75 % cobre, 25 % níquel, sobre un núcleo de níquel',
   '50c': ORO_NORDICO, '20c': ORO_NORDICO, '10c': ORO_NORDICO, '5c': ACERO, '2c': ACERO, '1c': ACERO };
 function claveEuro(m) {
-  const pais = normaliza(m.pais).replace(/\(.*/, '').trim().replace(/^(ciudad del|principado de|republica de) /, ''), v = /^(\d+)\s*(euro\s*cents?|euros?|cents?|centimos?)\b/.exec(normaliza(m.denominacion));
-  if (!v || !['', 'circulacion', 'conmemorativa'].includes(m.tipo) || pais.length < 5 || !(' ' + ZONA_EURO + ' ').includes(' ' + pais + ' ')) return '';
+  const v = /^(\d+)\s*(euro\s*cents?|euros?|cents?|centimos?)\b/.exec(normaliza(m.denominacion));
+  if (!v || !['', 'circulacion', 'conmemorativa'].includes(m.tipo) || !paisEuro(m)) return '';
   const anio = Number(anioBusqueda(m)), cent = v[2].includes('cent'), diceEuro = /euro/.test(normaliza(m.denominacion));
-  // Antes del euro también hubo céntimos y centavos: sin fecha clara o la palabra "euro" no se da por hecho.
-  if (anio ? anio < (cent && !diceEuro ? 2002 : 1999) : cent && !diceEuro) return '';
+  // Antes del euro también hubo céntimos en Países Bajos (hasta 2001), Chipre y Malta (hasta 2007). Sin fecha ni la palabra "euro" no se da por hecho.
+  const pais = paisEuro(m), desde = ['Chipre', 'Malta'].includes(pais) ? 2008 : pais === 'Países Bajos' && cent && !diceEuro ? 2002 : 1999;
+  if (anio ? anio < desde : cent && !diceEuro) return '';
   const k = v[1] + (cent ? 'c' : 'e');
   return EUROS[k] ? k : '';
 }
@@ -1033,11 +1134,20 @@ function composicionModelo(d) {
   return { composicion_origen: cuadra ? 'oficial' : 'estimada', composicion: partes.map(p => (p.parte && p.parte !== 'null' ? p.parte + ': ' : '')
     + p.metales.map(x => (cuadra ? x.porcentaje.toLocaleString('es', { maximumFractionDigits: 2 }) + ' % ' : '') + texto(x.metal)).join(', ')).join('\n') };
 }
+// Acepta "2026-03-12" y "12/3/2026", que es como lo deja una hoja de cálculo. Devuelve "2026-03-12" o vacío.
+function diaValido(t) {
+  const i = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t), e = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t);
+  const [a, mes, dia] = i ? i.slice(1) : e ? e.slice(1).reverse() : [];
+  if (!a) return '';
+  const iso = `${a}-${mes.padStart(2, '0')}-${dia.padStart(2, '0')}`, d = new Date(iso + 'T00:00:00Z');
+  return !isNaN(d) && d.toISOString().startsWith(iso) ? iso : ''; // descarta fechas como el 31 de febrero
+}
 // Deja solo los campos conocidos y con el tipo correcto (respuestas de Gemini e importaciones).
 function limpia(d) {
   const m = {};
   for (const id of IDS) m[id] = /^null$/i.test(texto(d[id])) ? '' : texto(d[id]);
   for (const c of CAMPOS) if (c.opciones && !Object.keys(c.opciones).includes(m[c.id])) m[c.id] = '';
+  m.fecha_compra = diaValido(m.fecha_compra);
   m.favorita = /^(true|1|x|s[ií])$/i.test(texto(d.favorita));
   m.precio_origen = d.precio_origen === 'gemini' && m.precio ? 'gemini' : '';
   m.rareza_origen = d.rareza_origen === 'gemini' && m.rareza ? 'gemini' : '';
@@ -1098,7 +1208,8 @@ function pintaFicha(caja, m, alCambiar) {
         ...(esMedalla(m) || m.tipo === 'antigua' || (m.denominacion && anioBusqueda(m)) ? [] : [el('p', { className: 'suave', textContent: 'Completa el valor y el año para que la búsqueda sea más exacta.' })])]
       : [el('p', { className: 'suave', textContent: 'Pon el país, el valor o la colección y aquí saldrán los enlaces.' })]));
   };
-  const nodos = [], ficha = el('div', { className: 'ficha' });
+  const nodos = [], ficha = el('div', { className: 'ficha' }), compra = el('div', { className: 'ficha' });
+  const compara = el('p', { className: 'compara' }), pintaCompara = () => { compara.textContent = comparaCompra(m); compara.hidden = !m.pagado; };
   if (m.confianza) {
     const frase = { alta: 'Identificación bastante segura.', media: 'Identificación probable. Repasa los datos.', baja: 'Es solo una hipótesis. Compruébala antes de fiarte.' };
     const p = el('p', { className: 'confianza', textContent: `Confianza ${m.confianza}. ${frase[m.confianza]}` });
@@ -1124,6 +1235,7 @@ function pintaFicha(caja, m, alCambiar) {
     else control.placeholder = 'Sin dato';
     control.value = m[c.id];
     if (c.modo) control.inputMode = c.modo;
+    if (c.fecha) { control.type = 'date'; control.max = new Date().toLocaleDateString('sv'); control.value = m[c.id]; }
     control.addEventListener('input', () => {
       m[c.id] = control.value;
       m.campos_dudosos = m.campos_dudosos.filter(x => x !== c.id);
@@ -1132,7 +1244,7 @@ function pintaFicha(caja, m, alCambiar) {
       if (c.id === 'composicion') { m.composicion_origen = ''; origen.textContent = ''; }
       if (['tipo', 'pais', 'denominacion', 'anio'].includes(c.id)) actualizaComposicion();
       if (c.largo) ajustaAlto(control);
-      pintaEnlaces(); alCambiar();
+      pintaEnlaces(); pintaCompara(); alCambiar();
       if (c.id === 'tipo') pintaFicha(caja, m, alCambiar);
     });
     campo.append(el('label', { htmlFor: control.id }, c.nombre, el('span', { className: 'duda', textContent: 'sin confirmar' })), control);
@@ -1142,6 +1254,7 @@ function pintaFicha(caja, m, alCambiar) {
       campo.append(nota);
     }
     if (c.id === 'composicion') { origen.textContent = ORIGENES[m.composicion_origen] || ''; campo.append(origen); }
+    if (c.compra) { compra.append(campo); continue; }
     campo.hidden = c.id !== 'tipo' && !m[c.id] && !BASICOS[m.tipo].includes(c.id);
     if (campo.hidden) ocultos.push(campo);
     ficha.append(campo);
@@ -1151,9 +1264,14 @@ function pintaFicha(caja, m, alCambiar) {
     nodos.push(mas);
   }
   if (m.inscripciones) nodos.push(el('details', {}, el('summary', { textContent: 'Texto leído en la moneda' }), el('p', { textContent: m.inscripciones })));
-  nodos.push(el('h2', { textContent: 'Buscar esta pieza' }), zona);
+  const seccion = el('div', { hidden: !COMPRA.some(k => m[k]) }, el('h2', { textContent: 'Compra' }), compra, compara);
+  if (seccion.hidden) {
+    const apunta = el('button', { className: 'mas', textContent: 'Apuntar lo que pagaste', onclick: () => { seccion.hidden = false; apunta.remove(); $(prefijo + 'pagado').focus(); } });
+    nodos.push(apunta);
+  }
+  nodos.push(seccion, el('h2', { textContent: 'Buscar esta pieza' }), zona);
   caja.replaceChildren(...nodos);
-  pintaEnlaces();
+  pintaEnlaces(); pintaCompara();
   requestAnimationFrame(() => caja.querySelectorAll('textarea').forEach(ajustaAlto));
 }
 function ajustaAlto(t) { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
@@ -1277,6 +1395,7 @@ $('b-identificar').onclick = async () => {
   try { r = await identifica(borrador.fotos, control, t => { $('cargando-texto').textContent = t; }); } catch (e) { fallo = e; }
   enCurso = null;
   if (r) {
+    if (borrador.moneda) for (const k of COMPRA) r.moneda[k] = borrador.moneda[k]; // no la sabe Gemini
     if (r.identificable) {
       ponFicha(r.moneda);
       if (r.problema) pintaError($('aviso-foto'), problemaFoto(r));
@@ -1301,10 +1420,35 @@ async function vaciaBorrador() {
 $('b-limpiar').onclick = intenta(async () => {
   if (await confirma('¿Descartar esta pieza?', 'Se borrarán las fotos y los datos que no has guardado.', 'Descartar', true)) await vaciaBorrador();
 });
+// Devuelve "guardar", "ver" o "" si se cierra el aviso.
+function preguntaRepetida(m, ya) {
+  const duda = !m.anio ? 'No tiene el año apuntado, así que podría ser otra.' : ya.every(x => sinNota(x.ceca) !== sinNota(m.ceca)) ? 'Solo una de las dos tiene la ceca apuntada, así que podría ser otra.'
+    : m.tipo === 'antigua' || esMedalla(m) ? 'Los datos coinciden, pero compara las fotos por si es una variante.' : '';
+  ya.sort((a, b) => (b.creada || '').localeCompare(a.creada || ''));
+  const filas = ya.slice(0, 3).map(x => el('div', { className: 'igual' }, x.mini ? el('img', { src: x.mini, alt: '' }) : null,
+    el('div', {}, el('strong', { textContent: titulo(x) }), el('span', { textContent: [x.pais, x.ceca].filter(Boolean).join(' · ') }),
+      x.creada ? el('span', { textContent: `Guardada el ${new Date(x.creada).toLocaleDateString('es')}` }) : null)));
+  return new Promise(ok => {
+    let r = '';
+    const elige = v => () => { r = v; cierraDialogo(); };
+    $('dialogo').addEventListener('close', () => ok(r), { once: true });
+    dialogo(duda ? 'Puede que ya la tengas' : ya.length === 1 ? 'Ya tienes una igual' : `Ya tienes ${ya.length} iguales`,
+      el('div', {}, ...filas, ya.length > 3 ? el('p', { textContent: `Y ${ya.length - 3} más.` }) : null, duda ? el('p', { textContent: duda }) : null), [
+        el('button', { textContent: 'Guardar como repetida', className: 'primario', onclick: elige('guardar') }),
+        el('button', { textContent: 'Ver la que ya tengo', onclick: elige('ver') }),
+        el('button', { textContent: 'No guardar todavía', onclick: elige('') })]);
+  });
+}
 $('b-guardar').onclick = intenta(async () => {
   if (guardando) return;
   guardando = true; $('b-guardar').disabled = true;
   try {
+    const ya = iguales(borrador.moneda, (await leeMonedas()).map(m => Object.assign(m, limpia(m))));
+    if (ya.length) {
+      const que = await preguntaRepetida(borrador.moneda, ya);
+      if (que === 'ver') location.hash = '#moneda/' + ya[0].id; // lo que se estaba guardando sigue en Identificar
+      if (que !== 'guardar') return;
+    }
     const ahora = new Date().toISOString();
     const m = { ...borrador.moneda, id: nuevoId(), creada: ahora, actualizada: ahora, mini: await miniatura(borrador.fotos) };
     await guardaMoneda(m, borrador.fotos);
@@ -1348,13 +1492,25 @@ function ordena(lista, orden) {
     return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sentido || (b.creada || '').localeCompare(a.creada || '');
   }).map(x => x[0]);
 }
-const huella = m => m.denominacion || m.tema || m.personaje ? normaliza(['pais', 'denominacion', 'personaje', 'tema', 'anio', 'ceca'].map(k => m[k]).join('|')) : '';
+const sinNota = t => normaliza(texto(t).replace(/\([^)]*\)/g, ' ')).replace(/\s+/g, ' ').trim() || normaliza(texto(t)); // "5 pesetas (duro)" -> "5 pesetas"
+// Dos piezas con la misma huella son el mismo tipo y año. La persona solo cuenta cuando define la pieza.
+const huella = m => {
+  if (!m.denominacion && !m.tema && !m.personaje) return '';
+  const persona = m.tipo === 'antigua' || esMedalla(m) || !m.denominacion ? sinNota(m.personaje) : '';
+  return [paisEuro(m) || sinNota(m.pais), claveEuro(m) || sinNota(m.denominacion), persona, normaliza(m.tema), normaliza(m.anio)].join('|');
+};
+// Iguales a "m" dentro de la lista. Con cecas distintas no lo son; si a una le falta la ceca, podrían serlo.
+function iguales(m, lista) {
+  const h = huella(m), ceca = sinNota(m.ceca);
+  return h ? lista.filter(x => x !== m && x.id !== m.id && huella(x) === h && (!ceca || !x.ceca || sinNota(x.ceca) === ceca)) : [];
+}
 const ordenActual = () => ORDENES[ajuste.lee('orden')] ? ajuste.lee('orden') : 'recientes';
 
 async function pintaColeccion() {
   monedas = (await leeMonedas()).map(m => Object.assign(m, limpia(m)));
   pintaFiltros();
   pintaLista();
+  pintaCopia();
 }
 function rellena(select, opciones) {
   const antes = select.value;
@@ -1363,10 +1519,10 @@ function rellena(select, opciones) {
 }
 // Solo se ofrecen filtros que tengan alguna pieza.
 function pintaFiltros() {
-  const veces = new Map(), cuenta = f => monedas.filter(f).length;
-  for (const m of monedas) { const h = huella(m); if (h) veces.set(h, (veces.get(h) || 0) + 1); }
-  repetidas = new Set([...veces].filter(x => x[1] > 1).map(x => x[0]));
-  const nRep = cuenta(m => repetidas.has(huella(m)));
+  const grupos = new Map(), cuenta = f => monedas.filter(f).length;
+  for (const m of monedas) { const h = huella(m); if (h) grupos.set(h, [...(grupos.get(h) || []), m]); }
+  repetidas = new Set([...grupos.values()].flatMap(g => g.filter(m => iguales(m, g).length)).map(m => m.id));
+  const nRep = repetidas.size;
   rellena($('o-orden'), Object.entries(ORDENES).map(([k, v]) => [k, v[0]]));
   $('o-orden').value = ordenActual();
   rellena($('o-ver'), [['', 'Todas'], ['favoritas', `Favoritas (${cuenta(m => m.favorita)})`], ...(nRep ? [['repetidas', `Repetidas (${nRep})`]] : []),
@@ -1378,7 +1534,7 @@ function pintaFiltros() {
 function pintaLista() {
   const q = normaliza($('buscar').value).split(/\s+/).filter(Boolean), ver = $('o-ver').value, pais = $('o-pais').value, orden = ordenActual();
   const vis = ordena(monedas.filter(m => {
-    if (ver === 'favoritas' ? !m.favorita : ver === 'repetidas' ? !repetidas.has(huella(m)) : ver && m.tipo !== ver) return false;
+    if (ver === 'favoritas' ? !m.favorita : ver === 'repetidas' ? !repetidas.has(m.id) : ver && m.tipo !== ver) return false;
     if (pais && normaliza(m.pais) !== pais) return false;
     const t = normaliza([...IDS.map(i => m[i]), RAREZAS[m.rareza] || '', m.inscripciones].join(' '));
     return q.every(p => t.includes(p));
@@ -1391,11 +1547,11 @@ function pintaLista() {
   const precios = vis.map(m => leePrecio(m.precio)).filter(Boolean), suma = i => precios.reduce((t, p) => t + p[i], 0);
   $('total').hidden = !precios.length;
   if (precios.length) {
-    const [a, b] = [suma(0), suma(1)].map(x => euros(x < 10 ? Math.round(x * 100) / 100 : Math.round(x)));
-    $('total').textContent = `Valor orientativo: ${a === b ? a : `${a}-${b}`} €` + (precios.length < vis.length ? `, contando ${precios.length} de ${vis.length} piezas` : '');
+    $('total').textContent = `Valor orientativo: ${horquilla(suma(0), suma(1))} €` + (precios.length < vis.length ? `, contando ${precios.length} de ${vis.length} piezas` : '');
   }
+  pintaPagado(vis);
   pintaFaltan(orden);
-  $('b-json').disabled = $('b-csv').disabled = !monedas.length;
+  $('b-csv').disabled = !monedas.length; $('b-json').disabled = !monedas.length && !series.length;
   const lugar = m => [...new Set([esMedalla(m) || m.tipo === 'conmemorativa' ? m.tema : '', m.pais, m.ceca])].filter(x => x && !titulo(m).startsWith(x)).join(' · ') || TIPOS[m.tipo] || 'Sin país';
   const extra = m => orden.startsWith('precio') ? m.precio || 'Sin precio' : orden === 'rareza' ? RAREZAS[m.rareza] || 'Rareza sin datos' : '';
   $('lista').hidden = monedas.length && !vis.length;
@@ -1406,6 +1562,16 @@ function pintaLista() {
         extra(m) ? el('span', { className: 'extra', textContent: extra(m) }) : null)),
     botonEstrella(m)))
     : Array.from({ length: 4 }, () => el('span', { className: 'hoyo' }))));
+}
+// Compara solo las piezas que tienen las dos cifras, para no mezclar.
+function pintaPagado(vis) {
+  const con = vis.map(m => [cantidad(m.pagado), leePrecio(m.precio)]).filter(x => x[0] !== null), ambos = con.filter(x => x[1]);
+  const gasto = l => euros(Math.round(l.reduce((t, x) => t + x[0], 0) * 100) / 100), valor = i => ambos.reduce((t, x) => t + x[1][i], 0);
+  $('pagado').hidden = !con.length;
+  if (!con.length) return;
+  const vale = () => `${horquilla(valor(0), valor(1))} €`;
+  $('pagado').textContent = `Has pagado ${gasto(con)} € por ${con.length} ${con.length === 1 ? 'pieza' : 'piezas'}.`
+    + (!ambos.length ? '' : ambos.length === con.length ? ` Su valor orientativo es ${vale()}.` : ` ${ambos.length} de ellas ${ambos.length === 1 ? 'tiene' : 'tienen'} precio estimado: pagaste ${gasto(ambos)} € y su valor orientativo es ${vale()}.`);
 }
 function botonEstrella(m) {
   const b = el('button', { className: 'estrella' });
@@ -1461,6 +1627,139 @@ $('b-valorar').onclick = intenta(async () => {
   if (hechas) toast(`Precio y rareza consultados: ${hechas}`);
 });
 
+/* ========== Vista: series ========== */
+const CASILLAS_EURO = [['1c', '1 cént.'], ['2c', '2 cént.'], ['5c', '5 cént.'], ['10c', '10 cént.'], ['20c', '20 cént.'], ['50c', '50 cént.'], ['1e', '1 €'], ['2e', '2 €']];
+const MAX_SERIES = 100, MAX_CASILLAS = 300;
+// Serie propia: { id, nombre, comun, texto, marcadas, actualizada }. "marcadas" son las que se dan por conseguidas a mano.
+function limpiaSerie(d) {
+  if (!d || typeof d !== 'object' || !/^[\w-]{1,64}$/.test(texto(d.id))) return null;
+  return { id: texto(d.id), nombre: texto(d.nombre).slice(0, 80), comun: texto(d.comun).slice(0, 100), texto: typeof d.texto === 'string' ? d.texto.slice(0, 8000) : '',
+    marcadas: (Array.isArray(d.marcadas) ? d.marcadas : []).map(texto).filter(Boolean).slice(0, MAX_CASILLAS), actualizada: fechaValida(d.actualizada) };
+}
+let series = [];
+function leeSeries() {
+  try { const l = JSON.parse(ajuste.lee('series', '[]')); series = (Array.isArray(l) ? l : []).map(limpiaSerie).filter(Boolean).slice(0, MAX_SERIES); } catch { series = []; }
+}
+const guardaSeries = () => ajuste.pon('series', JSON.stringify(series));
+const palabras = t => normaliza(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// Una pieza por línea o separadas por comas. "1949-1957" se convierte en todos los números del tramo.
+function piezasDe(serie) {
+  const vistas = new Map();
+  for (const linea of serie.texto.split(/[\n,;]+/)) {
+    const t = linea.trim(), tramo = /^(\d{1,4})\s*-\s*(\d{1,4})$/.exec(t), [a, b] = tramo ? [Number(tramo[1]), Number(tramo[2])] : [];
+    const partes = tramo && b > a && b - a < MAX_CASILLAS ? Array.from({ length: b - a + 1 }, (_, i) => String(a + i)) : [t];
+    for (const p of partes) if (palabras(p).length && !vistas.has(normaliza(p)) && vistas.size < MAX_CASILLAS) vistas.set(normaliza(p), p);
+  }
+  return [...vistas.values()];
+}
+// Cada casilla: { nombre, piezas de la colección que la llenan, marcada a mano }.
+function casillasDe(serie) {
+  const indice = monedas.map(m => [m, new Set(palabras(['pais', 'denominacion', 'personaje', 'tema', 'anio', 'anio_gregoriano', 'ceca'].map(k => m[k]).join(' ')))]);
+  const comun = palabras(serie.comun), marcadas = new Set(serie.marcadas);
+  return piezasDe(serie).map(nombre => {
+    const busca = [...comun, ...palabras(nombre)];
+    return { nombre, piezas: indice.filter(([, p]) => busca.every(x => p.has(x))).map(x => x[0]), marcada: marcadas.has(normaliza(nombre)) };
+  });
+}
+const llena = c => c.piezas.length > 0 || c.marcada;
+const abiertas = new Set(); // series desplegadas, para no cerrarlas al repintar
+function tarjetaSerie(id, nombre, casillas, nota, pie) {
+  const n = casillas.filter(llena).length, faltan = casillas.filter(c => !llena(c)).map(c => c.nombre), barra = el('span');
+  barra.style.width = `${casillas.length ? 100 * n / casillas.length : 0}%`;
+  const caja = el('details', { className: 'serie', open: abiertas.has(id) },
+    el('summary', {}, el('span', { className: 'cabeza' }, el('span', { textContent: nombre }), el('span', { textContent: casillas.length ? `${n} de ${casillas.length}` : 'Vacía' })),
+      el('span', { className: 'barra-serie' }, barra),
+      el('span', { className: 'faltan', textContent: !casillas.length ? 'Todavía no tiene piezas.' : !faltan.length ? 'Completa' : `${faltan.length === 1 ? 'Falta' : 'Faltan'}: ${faltan.slice(0, 12).join(', ')}${faltan.length > 12 ? ` y ${faltan.length - 12} más` : ''}` })));
+  const abre = () => {
+    if (caja.children.length > 1) return;
+    if (casillas.length) caja.append(el('div', { className: 'lista' + (pie ? ' ancha' : '') }, ...casillas.map(c => casilla(c, pie && pie.marca))));
+    if (nota) caja.append(el('p', { className: 'suave', textContent: nota }));
+    if (pie) caja.append(pie.boton);
+  };
+  if (caja.open) abre();
+  caja.addEventListener('toggle', () => { if (caja.open) { abiertas.add(id); abre(); } else abiertas.delete(id); });
+  return caja;
+}
+function casilla(c, marca) {
+  const [m] = c.piezas, varias = c.piezas.length > 1 ? ` ×${c.piezas.length}` : '';
+  if (m) return el('a', { className: 'casilla', href: '#moneda/' + m.id, ariaLabel: `${c.nombre}: la tienes${varias}` },
+    el('span', { className: 'hoyo' + (m.mini ? ' con' : '') }, m.mini ? el('img', { src: m.mini, alt: '', loading: 'lazy', decoding: 'async' }) : '✓'), c.nombre + varias);
+  const hueco = el('span', { className: 'hoyo', textContent: c.marcada ? '✓' : '' });
+  return marca ? el('button', { className: 'casilla' + (c.marcada ? '' : ' falta'), ariaLabel: `${c.nombre}: ${c.marcada ? 'marcada como conseguida' : 'te falta'}`, onclick: () => marca(c) }, hueco, c.nombre)
+    : el('span', { className: 'casilla falta' }, hueco, c.nombre);
+}
+function marcaCasilla(serie, c) {
+  dialogo(c.nombre, c.marcada ? 'La marcaste como conseguida, aunque no hay ninguna pieza en tu colección que coincida.' : 'No hay ninguna pieza en tu colección que coincida. Si ya la tienes, puedes marcarla a mano.', [
+    el('button', { className: 'primario', textContent: c.marcada ? 'Quitar la marca' : 'Ya la tengo', onclick: () => {
+      const k = normaliza(c.nombre);
+      serie.marcadas = c.marcada ? serie.marcadas.filter(x => x !== k) : [...serie.marcadas, k];
+      serie.actualizada = new Date().toISOString();
+      guardaSeries(); cierraDialogo(); pintaSeriesMias();
+    } }),
+    el('button', { textContent: 'Cerrar', onclick: cierraDialogo })]);
+}
+function pintaSeriesMias() {
+  $('series-vacio').hidden = series.length > 0;
+  $('b-serie').disabled = series.length >= MAX_SERIES;
+  $('series-mias').replaceChildren(...series.map(x => tarjetaSerie(x.id, x.nombre || 'Serie sin nombre', casillasDe(x), '',
+    { marca: c => marcaCasilla(x, c), boton: el('div', { className: 'fila' }, el('a', { className: 'boton', href: '#serie/' + x.id, textContent: 'Cambiar esta serie' })) })));
+}
+// Una moneda de cada valor, de cualquier año y diseño. Las conmemorativas de 2 € se cuentan aparte.
+function seriesEuro() {
+  const paises = new Map();
+  for (const m of monedas) {
+    const k = claveEuro(m);
+    if (!k) continue;
+    const pais = paisEuro(m), x = paises.get(pais) || { pais, valores: new Map(), conmemorativas: 0 };
+    if (m.tipo === 'conmemorativa') x.conmemorativas++; else x.valores.set(k, [...(x.valores.get(k) || []), m]);
+    paises.set(pais, x);
+  }
+  // Primero las que están más cerca de completarse; las completas, al final.
+  const orden = x => x.valores.size === CASILLAS_EURO.length ? -1 : x.valores.size;
+  return [...paises.values()].sort((a, b) => orden(b) - orden(a) || a.pais.localeCompare(b.pais, 'es'));
+}
+async function pintaSeries() {
+  monedas = (await leeMonedas()).map(m => Object.assign(m, limpia(m)));
+  pintaSeriesMias();
+  const lista = seriesEuro(), n = lista.reduce((t, x) => t + x.valores.size, 0), sin = Object.keys(PAISES_EURO).filter(p => !lista.some(x => x.pais === p));
+  $('euros-resumen').textContent = (n ? `Tienes ${n} ${n === 1 ? 'moneda distinta' : 'monedas distintas'}. ` : '') + 'Cuenta una de cada valor, de cualquier año y diseño. Las conmemorativas de 2 € van aparte.';
+  $('series-euros').replaceChildren(...lista.map(x => tarjetaSerie('euro-' + x.pais, x.pais, CASILLAS_EURO.map(([k, nombre]) => ({ nombre, piezas: x.valores.get(k) || [], marcada: false })),
+    x.conmemorativas ? `Además tienes ${x.conmemorativas} ${x.conmemorativas === 1 ? 'conmemorativa' : 'conmemorativas'} de 2 €.` : '')));
+  $('euros-sin').textContent = sin.length ? `${lista.length ? 'Todavía sin ninguna' : 'Países con euros propios'}: ${sin.join(', ')}.` : '';
+}
+$('b-serie').onclick = () => { location.hash = '#serie/' + nuevoId(); };
+let serieAbierta = null;
+async function pintaSerie(id) {
+  serieAbierta = null;
+  if (!/^[\w-]{1,64}$/.test(id || '')) { location.replace('#series'); return; }
+  serieAbierta = series.find(x => x.id === id) || limpiaSerie({ id });
+  for (const k of ['nombre', 'comun', 'texto']) $('s-' + k).value = serieAbierta[k];
+  ajustaAlto($('s-texto'));
+  monedas = (await leeMonedas()).map(m => Object.assign(m, limpia(m)));
+  if (serieAbierta) pintaResultado();
+}
+function pintaResultado() {
+  const guardada = series.includes(serieAbierta), casillas = casillasDe(serieAbierta), n = casillas.filter(llena).length;
+  $('s-titulo').textContent = guardada ? serieAbierta.nombre || 'Serie sin nombre' : 'Serie nueva';
+  $('s-resultado').textContent = casillas.length ? `${casillas.length} ${casillas.length === 1 ? 'pieza' : 'piezas'}, ${n} en tu colección. Los cambios se guardan solos.` : 'Escribe al menos una pieza.';
+  $('b-serie-borrar').hidden = !guardada;
+}
+for (const k of ['nombre', 'comun', 'texto']) $('s-' + k).addEventListener('input', () => {
+  const x = serieAbierta;
+  if (!x) return;
+  x[k] = $('s-' + k).value; x.actualizada = new Date().toISOString();
+  if (!series.includes(x)) { series.unshift(x); abiertas.add(x.id); }
+  guardaSeries();
+  pintaResultado();
+  if (k === 'texto') ajustaAlto($('s-texto'));
+});
+$('b-serie-borrar').onclick = intenta(async () => {
+  const x = serieAbierta;
+  if (!await confirma('¿Borrar esta serie?', `${x.nombre || 'Serie sin nombre'}. Tus monedas no se tocan.`, 'Borrar', true)) return;
+  series = series.filter(y => y !== x); guardaSeries();
+  location.replace('#series');
+});
+
 /* ========== Vista: detalle ========== */
 let abierta = null, relojDetalle = null;
 async function guardaDetalle() {
@@ -1482,10 +1781,26 @@ async function pintaDetalle(id) {
   $('d-estado').textContent = 'Lo que cambies se guarda solo.';
   const fotos = CARAS.filter(c => f && f[c]);
   $('d-fotos').hidden = !fotos.length;
-  $('d-fotos').replaceChildren(...fotos.map(c => el('button', { className: 'hueco lleno', ariaLabel: `Ampliar ${c}`, onclick: () => amplia(f[c]) }, el('img', { src: f[c], alt: '' }))));
+  $('d-fotos').replaceChildren(...fotos.map(c => el('div', { className: 'cara' },
+    el('button', { className: 'hueco lleno', ariaLabel: `Ampliar ${c}`, onclick: () => amplia(f[c]) }, el('img', { src: f[c], alt: '' })),
+    el('div', { className: 'acciones' }, el('button', { textContent: 'Girar', ariaLabel: `Girar o ajustar: ${c}`, onclick: () => giraGuardada(m, f, c) })))));
   pintaFavorita();
   pintaFicha($('form-detalle'), m, cambiaDetalle);
 }
+// Reajusta una foto ya guardada y sustituye la anterior.
+const giraGuardada = intenta(async (m, f, cara) => {
+  if (enc) return;
+  const imagen = await reduce(await cargaImagen(f[cara]), ORIGINAL_PX);
+  let foto;
+  try { foto = await encuadra(imagen, 0, 'Cancelar', null, false); } finally { libera(imagen); }
+  if (!foto) return;
+  const fotos = { ...f, [cara]: foto };
+  m.mini = await miniatura(fotos);
+  m.actualizada = new Date().toISOString();
+  await guardaMoneda(m, fotos);
+  toast('Foto guardada');
+  if (location.hash === '#moneda/' + m.id) await pintaDetalle(m.id);
+});
 function cambiaDetalle() {
   $('d-titulo').textContent = titulo(abierta);
   $('d-estado').textContent = 'Guardando…';
@@ -1523,25 +1838,41 @@ $('b-borrar').onclick = intenta(async () => {
 });
 
 /* ========== Exportar ========== */
+const COPIA_PIEZAS = 5, COPIA_DIAS = 30, APLAZA_DIAS = 7, DIA_MS = 86400000;
+const sinCopia = lista => { const ultima = ajuste.lee('copia'); return lista.filter(m => !ultima || (m.actualizada || m.creada || '') > ultima); };
+function apuntaCopia(cuando) { ajuste.pon('copia', cuando); ajuste.pon('copia_luego', ''); pintaCopia(); }
+// Avisa con 5 piezas nuevas o cambiadas, o con una sola si ha pasado un mes.
+function pintaCopia() {
+  const n = sinCopia(monedas).length, ultima = ajuste.lee('copia'), desde = ultima || monedas.map(m => m.creada).filter(Boolean).sort()[0];
+  const seriesNuevas = series.some(x => x.actualizada > ultima);
+  const toca = n >= COPIA_PIEZAS || (n > 0 && Date.now() - new Date(desde) > COPIA_DIAS * DIA_MS);
+  $('aviso-copia').hidden = !toca || Date.now() < Number(ajuste.lee('copia_luego', '0'));
+  $('aviso-copia-titulo').textContent = `${n === 1 ? 'Hay 1 pieza nueva o cambiada' : `Hay ${n} piezas nuevas o cambiadas`} sin copia de seguridad`;
+  $('copia-estado').hidden = !monedas.length && !series.length;
+  $('copia-estado').textContent = (ultima ? `Última copia: ${new Date(ultima).toLocaleDateString('es')}. ` : 'No consta ninguna copia en JSON. ')
+    + (!n ? seriesNuevas ? 'Has cambiado tus series desde entonces.' : 'Está todo copiado.' : ultima ? `${n === 1 ? '1 pieza nueva o cambiada' : `${n} piezas nuevas o cambiadas`} desde entonces.` : '');
+}
+$('b-copia').onclick = () => $('b-json').click();
+$('b-copia-luego').onclick = () => { ajuste.pon('copia_luego', String(Date.now() + APLAZA_DIAS * DIA_MS)); pintaCopia(); };
 const COLUMNAS = ['id', ...IDS, 'favorita', 'precio_origen', 'rareza_origen', 'valorada', 'composicion_origen', 'pais_en', 'confianza', 'modelo', 'inscripciones', 'creada', 'actualizada'];
-function ofreceArchivo(partes, tipo, extension) {
+function ofreceArchivo(partes, tipo, extension, alGuardar = () => {}) {
   const nombre = `monedas-${new Date().toLocaleDateString('sv')}.${extension}`;
   const archivo = new File(partes, nombre, { type: tipo }), url = URL.createObjectURL(archivo);
-  const botones = [el('a', { className: 'boton primario', href: url, download: nombre, textContent: 'Descargar' })];
+  const botones = [el('a', { className: 'boton primario', href: url, download: nombre, textContent: 'Descargar', onclick: () => alGuardar() })];
   if (navigator.canShare && navigator.canShare({ files: [archivo] })) botones.push(el('button', { textContent: 'Compartir o guardar en…',
-    onclick: () => navigator.share({ files: [archivo] }).catch(e => { if (e.name !== 'AbortError') avisaError(new ErrorApp('No se ha podido compartir', e.message)); }) }));
+    onclick: () => navigator.share({ files: [archivo] }).then(alGuardar).catch(e => { if (e.name !== 'AbortError') avisaError(new ErrorApp('No se ha podido compartir', e.message)); }) }));
   botones.push(el('button', { textContent: 'Cerrar', onclick: cierraDialogo }));
   dialogo('Copia lista', `${nombre} (${(archivo.size / 1048576).toFixed(1)} MB)`, botones);
   $('dialogo').addEventListener('close', () => setTimeout(() => URL.revokeObjectURL(url), 60000), { once: true });
 }
 $('b-json').onclick = intenta(async () => {
-  const partes = [`{"app":"monedas","version":1,"exportada":${JSON.stringify(new Date().toISOString())},"monedas":[`];
+  const ahora = new Date().toISOString(), partes = [`{"app":"monedas","version":1,"exportada":${JSON.stringify(ahora)},"series":${JSON.stringify(series)},"monedas":[`];
   for (const [i, m] of (await leeMonedas()).entries()) {
     const f = await leeFotos(m.id), { mini, ...datos } = m;
     partes.push(new Blob([(i ? ',' : '') + JSON.stringify({ ...datos, fotos: { anverso: (f && f.anverso) || null, reverso: (f && f.reverso) || null } })]));
   }
   partes.push(']}');
-  ofreceArchivo(partes, 'application/json', 'json');
+  ofreceArchivo(partes, 'application/json', 'json', () => apuntaCopia(ahora));
 });
 $('b-csv').onclick = intenta(async () => {
   // El apóstrofo evita que una hoja de cálculo interprete el texto como fórmula; se quita al importar.
@@ -1582,12 +1913,14 @@ $('f-importar').onchange = intenta(async ev => {
   const contenido = await archivo.text(), nombre = archivo.name;
   ev.target.value = '';
   const esJson = /^\ufeff?\s*[{[]/.test(contenido);
-  let filas;
+  let filas, seriesArchivo = [];
   if (esJson) {
     let j;
     try { j = JSON.parse(contenido.replace(/^\ufeff/, '')); } catch (e) { throw new ErrorApp('JSON mal formado', `No se puede leer ${nombre}: ${e.message}`); }
     filas = Array.isArray(j) ? j : j.monedas;
     if (!Array.isArray(filas)) throw new ErrorApp('JSON no reconocido', 'El archivo no contiene una lista "monedas".');
+    // Gana la versión más reciente de cada serie.
+    if (Array.isArray(j.series)) seriesArchivo = j.series.map(limpiaSerie).filter(x => x && !series.some(y => y.id === x.id && y.actualizada >= x.actualizada)).slice(0, MAX_SERIES);
   } else filas = leeCsv(contenido);
 
   const actuales = new Map((await leeMonedas()).map(m => [m.id, m]));
@@ -1598,8 +1931,9 @@ $('f-importar').onchange = intenta(async ev => {
     if (vistos.has(id)) id = nuevoId();
     vistos.add(id);
     const previa = actuales.get(id), ahora = new Date().toISOString();
-    // En CSV, una columna que no está en el archivo conserva el valor que ya había.
-    const m = { ...limpia(esJson ? d : { ...previa, ...d }), id,
+    // En CSV, una columna que no está en el archivo conserva el valor que ya había. En JSON, solo los datos de compra, que las copias antiguas no llevan.
+    const base = esJson ? Object.fromEntries(COMPRA.map(k => [k, previa && previa[k]])) : previa;
+    const m = { ...limpia({ ...base, ...d }), id,
       creada: fechaValida(d.creada) || (previa && previa.creada) || ahora, actualizada: fechaValida(d.actualizada) || ahora };
     const f = esJson && d.fotos ? { anverso: fotoValida(d.fotos.anverso), reverso: fotoValida(d.fotos.reverso) } : null;
     if (!previa) { nuevas.push([m, f || {}]); continue; }
@@ -1610,9 +1944,11 @@ $('f-importar').onchange = intenta(async ev => {
     if (!esJson) m.actualizada = ahora;
     cambios.push([m, f]);
   }
-  const resumen = `${nuevas.length} nuevas, ${cambios.length} que sustituyen a las que ya tienes y ${omitidas} omitidas por no aportar cambios o no ser válidas.`;
-  if (!nuevas.length && !cambios.length) { dialogo('Nada que importar', resumen, [el('button', { textContent: 'Cerrar', onclick: cierraDialogo })]); return; }
+  const resumen = `${nuevas.length} nuevas, ${cambios.length} que sustituyen a las que ya tienes y ${omitidas} omitidas por no aportar cambios o no ser válidas.` + (seriesArchivo.length ? ` También ${seriesArchivo.length === 1 ? '1 serie' : `${seriesArchivo.length} series`}.` : '');
+  if (!nuevas.length && !cambios.length && !seriesArchivo.length) { dialogo('Nada que importar', resumen, [el('button', { textContent: 'Cerrar', onclick: cierraDialogo })]); return; }
   if (!await confirma('¿Importar esta copia?', resumen, 'Importar')) return;
+  const alDia = esJson && !sinCopia([...actuales.values()]).length && !series.some(x => x.actualizada > ajuste.lee('copia')); // lo que hay ya estaba copiado y lo nuevo viene de una copia
+  if (seriesArchivo.length) { series = [...seriesArchivo, ...series.filter(y => !seriesArchivo.some(x => x.id === y.id))].slice(0, MAX_SERIES); guardaSeries(); }
   let hechas = 0, sinFoto = 0;
   try {
     for (const [m, f] of [...nuevas, ...cambios]) {
@@ -1623,7 +1959,8 @@ $('f-importar').onchange = intenta(async ev => {
     }
   } catch (e) { e.message += ` Se han importado ${hechas} monedas antes del fallo.`; throw e; }
   finally { await pintaColeccion(); }
-  toast(`Monedas importadas: ${hechas}` + (sinFoto ? `. Fotos dañadas omitidas: ${sinFoto}` : ""));
+  if (alDia && !sinFoto) apuntaCopia(new Date().toISOString());
+  toast(`Monedas importadas: ${hechas}` + (seriesArchivo.length ? `. Series: ${seriesArchivo.length}` : '') + (sinFoto ? `. Fotos dañadas omitidas: ${sinFoto}` : ""));
 });
 
 /* ========== Vista: ajustes ========== */
@@ -1698,13 +2035,15 @@ const navega = intenta(async () => {
   if (!$('v-' + v)) v = 'identificar';
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== 'v-' + v;
   for (const a of document.querySelectorAll('nav a')) {
-    if (a.dataset.v === (v === 'moneda' ? 'coleccion' : v)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (a.dataset.v === (['moneda', 'series', 'serie'].includes(v) ? 'coleccion' : v)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   scrollTo(0, 0);
   if (v === 'identificar') { pintaIdentificar(); if (borrador.moneda) pintaFicha($('form-nueva'), borrador.moneda, persisteLuego); }
   if (v === 'coleccion') await pintaColeccion();
+  if (v === 'series') await pintaSeries();
+  if (v === 'serie') await pintaSerie(location.hash.split('/')[1]);
   if (v === 'moneda') await pintaDetalle(location.hash.split('/')[1]);
-  if (v === 'ajustes') { await pintaPermiso(); await pintaAlmacen(); }
+  if (v === 'ajustes') { await pintaPermiso(); await pintaAlmacen(); pintaInstalar(); await pintaOffline(); }
 });
 addEventListener('hashchange', navega);
 addEventListener('pagehide', sueltaCamara);
@@ -1733,10 +2072,52 @@ function preparaInstalacion() {
   document.head.append(el('link', { rel: 'manifest', href: 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifiesto)) }));
 }
 
+// Chrome avisa cuando la app se puede instalar. Safari y otros no: ahí solo cabe explicar cómo se hace.
+let instalador = null;
+const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function pintaInstalar() {
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  for (const b of document.querySelectorAll('.b-instalar')) b.hidden = !instalador || instalada();
+  $('instalar-texto').textContent = instalada() ? 'Ya la estás usando como app instalada.'
+    : instalador ? 'Se añade a tus aplicaciones y se abre a pantalla completa. Tus monedas siguen siendo las mismas.'
+    : iphone ? 'En Safari, toca Compartir y elige "Añadir a pantalla de inicio".'
+    : 'Si ya la instalaste, búscala entre tus aplicaciones. Si no, abre el menú ⋮ de Chrome y elige "Añadir a pantalla de inicio" o "Instalar aplicación".';
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); instalador = e; pintaInstalar(); });
+addEventListener('appinstalled', () => { instalador = null; pintaInstalar(); toast('App instalada'); });
+for (const b of document.querySelectorAll('.b-instalar')) b.onclick = intenta(async () => {
+  const e = instalador;
+  if (!e) return;
+  instalador = null; // cada aviso de Chrome solo se puede usar una vez
+  await e.prompt();
+  await e.userChoice;
+  pintaInstalar();
+});
+
+/* ========== Uso sin conexión ========== */
+// Opcional: necesita sw.js junto a index.html. Si no está, la app funciona igual, pero solo con internet.
+async function preparaOffline() {
+  if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+  const url = window.trustedTypes ? trustedTypes.createPolicy('monedas', { createScriptURL: () => new URL('./sw.js', location.href).href }).createScriptURL('') : 'sw.js';
+  try { await navigator.serviceWorker.register(url, { updateViaCache: 'none' }); await navigator.serviceWorker.ready; if (vistaActual() === 'ajustes') await pintaOffline(); }
+  catch (e) { console.info('Sin uso sin conexión:', e.message); }
+}
+async function pintaOffline() {
+  let lista = false;
+  try {
+    const inicio = new URL('./', location.href).href, r = await navigator.serviceWorker.getRegistration(inicio);
+    lista = !!(r && r.active && r.scope === inicio && await caches.match(inicio));
+  } catch { /* navegador sin soporte */ }
+  $('offline').textContent = lista ? 'Activado: la app y tu colección se abren también sin internet. Para identificar monedas y estimar precios sí hace falta conexión.'
+    : 'No activado: la app solo se abre con internet. Para activarlo, sube el archivo sw.js junto a index.html y vuelve a abrir la app.';
+}
+
 /* ========== Arranque ========== */
 (async () => {
   aplicaTema();
   preparaInstalacion();
+  leeSeries();
+  preparaOffline();
   try {
     const b = await tx(['borrador'], 'readonly', s => s('borrador').get('actual'));
     if (b) borrador = { fotos: b.fotos, moneda: b.moneda && limpia(b.moneda) };
