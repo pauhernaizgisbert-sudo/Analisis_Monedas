@@ -147,6 +147,23 @@ dialog h2 { margin-top: 0; }
 #visor { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; padding: 0; background: #000; }
 #visor button { width: 100%; height: 100%; background: #000; border: 0; padding: 0; }
 #visor img { max-width: 100%; max-height: 100dvh; object-fit: contain; }
+/* Cámara y encuadre a pantalla completa, con la misma guía circular */
+.pantalla { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; padding: 0; background: #14110f; color: #f4ece4; }
+.pantalla[open] { display: flex; flex-direction: column; }
+.pantalla .aviso-superior { margin: 0; padding: calc(14px + env(safe-area-inset-top)) 16px 12px; text-align: center; }
+.zona { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
+.zona video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.zona canvas { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; max-width: none; }
+.guia { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 2px #fbeadd, 0 0 0 200vmax rgba(15,8,5,.62); }
+.mandos { padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+.mandos button { border-color: #6a5b50; color: inherit; }
+.mandos .primario { border-color: transparent; color: var(--sobre-boton); }
+.mandos button:not(.primario):not(.disparo):active { background: #2c2520; }
+.mandos input[type=range] { padding: 0; min-height: 40px; border: 0; background: transparent; accent-color: #d9835f; }
+.mandos label { color: #cbbdb0; margin: 0; }
+.barra { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.disparo { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #14110f !important; background: #f4ece4; box-shadow: 0 0 0 3px #f4ece4; }
+.disparo:active { background: #cdbfb2; }
 #toast {
   position: fixed; left: 16px; right: 16px; bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 12px);
   max-width: 568px; margin: 0 auto; background: var(--texto); color: var(--fondo); border-radius: 5px; padding: 12px 14px; z-index: 6;
@@ -213,8 +230,10 @@ dialog h2 { margin-top: 0; }
       <button id="b-ver" style="flex:0 0 84px">Ver</button></div></div>
     <p class="suave">Créala gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Se guarda solo en este navegador y se envía únicamente a la API de Google. En la capa gratuita, Google puede usar las fotos enviadas para mejorar sus productos.</p>
     <div class="campo"><label for="a-modelo">Modelo</label>
-      <input id="a-modelo" list="modelos" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <datalist id="modelos"><option value="gemini-3.8-flash"></option><option value="gemini-3.6-flash"></option><option value="gemini-3.5-flash-lite"></option><option value="gemini-flash-latest"></option></datalist></div>
+      <select id="a-modelo"></select></div>
+    <div class="campo" id="campo-otro" hidden><label for="a-otro">Nombre exacto del modelo</label>
+      <input id="a-otro" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="gemini-…"></div>
+    <p class="suave">Si el modelo elegido está saturado o sin cuota, la app prueba sola con los demás de la lista. Todos tienen capa gratuita.</p>
     <button id="b-probar" style="width:100%">Probar clave y modelo</button>
     <div id="prueba" class="caja" style="margin-top:12px" role="status" hidden></div>
     <h2>Enlaces</h2>
@@ -222,6 +241,9 @@ dialog h2 { margin-top: 0; }
       <select id="a-ebay"><option value="www.ebay.es">ebay.es</option><option value="www.ebay.com">ebay.com</option><option value="www.ebay.co.uk">ebay.co.uk</option><option value="www.ebay.de">ebay.de</option><option value="www.ebay.fr">ebay.fr</option><option value="www.ebay.it">ebay.it</option></select></div>
     <div class="campo"><label for="a-numista">API key de Numista (reservado, todavía no se usa)</label>
       <input id="a-numista" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <h2>Cámara</h2>
+    <p class="suave" id="cam-permiso" role="status"></p>
+    <button id="b-permiso" style="width:100%">Permitir la cámara</button>
     <h2>Aspecto</h2>
     <div class="campo"><label for="a-tema">Tema</label>
       <select id="a-tema"><option value="oscuro">Oscuro</option><option value="claro">Claro</option></select></div>
@@ -236,14 +258,34 @@ dialog h2 { margin-top: 0; }
 </div></nav>
 <div id="toast" role="status" hidden></div>
 <dialog id="dialogo"></dialog>
+<dialog id="d-camara" class="pantalla" aria-label="Cámara">
+  <p class="aviso-superior" id="cam-texto" role="status"></p>
+  <div class="zona" id="cam-zona"><video id="cam-video" playsinline muted autoplay></video><div class="guia"></div></div>
+  <div class="mandos">
+    <div class="barra" id="cam-barra"><button id="cam-cerrar">Cancelar</button><button id="cam-disparo" class="disparo" aria-label="Hacer la foto"></button><button id="cam-luz" aria-pressed="false">Luz</button></div>
+    <div class="pila" id="cam-fallo" hidden><button id="cam-reintentar" class="primario">Volver a intentarlo</button><button id="cam-nativa">Usar la cámara del móvil</button><button id="cam-salir">Cancelar</button></div>
+  </div>
+</dialog>
+<dialog id="d-encuadre" class="pantalla" aria-label="Ajustar foto">
+  <p class="aviso-superior">Mueve y amplía la foto hasta que la moneda llene el círculo.</p>
+  <div class="zona" id="enc-zona"><div class="guia"></div></div>
+  <div class="mandos">
+    <div><label for="enc-zoom">Tamaño</label><input type="range" id="enc-zoom" min="0" max="100" step="0.5"></div>
+    <div class="fila"><button id="enc-cancelar">Cancelar</button><button id="enc-aceptar" class="primario">Usar foto</button></div>
+  </div>
+</dialog>
 <dialog id="visor" aria-label="Foto ampliada"><button aria-label="Cerrar foto"><img alt=""></button></dialog>
 
 <script>
 'use strict';
 /* ========== Configuración ========== */
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
+// Modelos con capa gratuita, en el orden en que se prueban si el elegido no responde.
+const MODELOS = { 'gemini-3.8-flash': 'Gemini 3.8 Flash (recomendado)', 'gemini-3.6-flash': 'Gemini 3.6 Flash',
+  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite (más ligero)', 'gemini-3.1-flash-lite': 'Gemini 3.1 Flash-Lite (más ligero)' };
 const MODELO_DEFECTO = 'gemini-3.8-flash';
-const MAX_PX = 1024, CALIDAD = 0.85, MINI_PX = 320, ESPERA_MS = 120000;
+const nombreModelo = id => (MODELOS[id] || id).replace(/ \(.*/, '');
+const MAX_PX = 1024, CALIDAD = 0.85, MINI_PX = 320, ORIGINAL_PX = 3000, ESPERA_MS = 120000;
 const CARAS = ['anverso', 'reverso'];
 const NIVELES = ['alta', 'media', 'baja'];
 
@@ -308,7 +350,7 @@ function el(tag, props = {}, ...hijos) {
   return n;
 }
 class ErrorApp extends Error {
-  constructor(titulo, mensaje, detalle = '') { super(mensaje); this.titulo = titulo; this.detalle = detalle; }
+  constructor(titulo, mensaje, detalle = '', codigo = 0) { super(mensaje); Object.assign(this, { titulo, detalle, codigo }); }
 }
 function nuevoId() {
   const b = crypto.getRandomValues(new Uint8Array(16));
@@ -415,27 +457,186 @@ function cargaImagen(src) {
     i.src = src;
   });
 }
-function aJpeg(img, max, calidad) {
-  const w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
-  const c = el('canvas', { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) });
-  const g = c.getContext('2d');
+function lienzo(origen, w, h, max) {
+  const k = Math.min(1, max / Math.max(w, h));
+  const c = el('canvas', { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) }), g = c.getContext('2d');
   if (!g) throw new ErrorApp('No se puede procesar la foto', 'El navegador se ha quedado sin memoria para imágenes. Cierra otras pestañas y reintenta.');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   g.imageSmoothingQuality = 'high';
-  g.drawImage(img, 0, 0, c.width, c.height);
+  g.drawImage(origen, 0, 0, c.width, c.height);
+  return c;
+}
+async function abreFoto(src) {
+  const i = await cargaImagen(src);
+  return lienzo(i, i.naturalWidth, i.naturalHeight, ORIGINAL_PX);
+}
+async function abreArchivo(archivo) {
+  const url = URL.createObjectURL(archivo);
+  try { return await abreFoto(url); } finally { URL.revokeObjectURL(url); }
+}
+function aJpeg(c, calidad) {
   const url = c.toDataURL('image/jpeg', calidad);
   c.width = c.height = 0; // libera memoria en iOS
   if (!url.startsWith('data:image/jpeg;base64,')) throw new ErrorApp('No se puede procesar la foto', 'La compresión a JPEG ha fallado.');
   return url;
 }
-async function comprime(archivo) {
-  const url = URL.createObjectURL(archivo);
-  try { return aJpeg(await cargaImagen(url), MAX_PX, CALIDAD); } finally { URL.revokeObjectURL(url); }
-}
 async function miniatura(fotos) {
   const f = fotos && (fotos.anverso || fotos.reverso);
-  return f ? aJpeg(await cargaImagen(f), MINI_PX, 0.75) : null;
+  if (!f) return null;
+  const i = await cargaImagen(f);
+  return aJpeg(lienzo(i, i.naturalWidth, i.naturalHeight, MINI_PX), 0.75);
 }
+
+/* ========== Cámara en la app ========== */
+const GUIA = 0.88; // diámetro del círculo respecto al lado corto de la zona
+function ponGuia(zona) {
+  const d = Math.min(zona.clientWidth, zona.clientHeight) * GUIA, g = zona.querySelector('.guia');
+  g.style.width = g.style.height = d + 'px';
+  return d;
+}
+const OPCIONES_CAMARA = { audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } } };
+async function pideCamara() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    throw new ErrorApp('Cámara no disponible', 'La cámara dentro de la app solo funciona si abres la página por HTTPS.');
+  try { return await navigator.mediaDevices.getUserMedia(OPCIONES_CAMARA); }
+  catch (e) {
+    const t = { NotAllowedError: 'La cámara está bloqueada. En Chrome, toca el icono a la izquierda de la dirección, entra en Permisos y activa Cámara. Si abres la app desde su icono, mantenlo pulsado y busca los permisos en Información de la aplicación. En iPhone está en Ajustes, Safari, Cámara.',
+      NotFoundError: 'No se ha encontrado ninguna cámara en este dispositivo.',
+      NotReadableError: 'Otra aplicación está usando la cámara. Ciérrala y vuelve a intentarlo.' }[e.name];
+    throw new ErrorApp(e.name === 'NotAllowedError' ? 'Sin permiso de cámara' : 'No se puede abrir la cámara', t || `El navegador ha respondido: ${e.name}: ${e.message}`);
+  }
+}
+let flujo = null, turnoCamara = 0, resuelveCamara = null;
+function sueltaCamara() {
+  turnoCamara++; // descarta un permiso que llegue tarde
+  if (flujo) flujo.getTracks().forEach(t => t.stop());
+  flujo = null; $('cam-video').srcObject = null;
+}
+async function enciendeCamara() {
+  sueltaCamara();
+  const turno = turnoCamara;
+  $('cam-fallo').hidden = true; $('cam-barra').hidden = false;
+  $('cam-disparo').disabled = true; $('cam-luz').style.visibility = 'hidden';
+  $('cam-texto').textContent = 'Permite el uso de la cámara si el navegador lo pide.';
+  try {
+    const f = await pideCamara();
+    if (turno !== turnoCamara) { f.getTracks().forEach(t => t.stop()); return; }
+    flujo = f;
+    const v = $('cam-video'), pista = f.getVideoTracks()[0];
+    v.srcObject = f;
+    await v.play();
+    if (turno !== turnoCamara) return;
+    $('cam-texto').textContent = 'Coloca la moneda dentro del círculo.';
+    $('cam-disparo').disabled = false;
+    const puede = pista.getCapabilities ? pista.getCapabilities() : {};
+    if (puede.torch) { $('cam-luz').style.visibility = 'visible'; $('cam-luz').setAttribute('aria-pressed', 'false'); $('cam-luz').textContent = 'Luz'; }
+    pista.onended = () => { if (flujo === f) falloCamara(new ErrorApp('', 'La cámara se ha detenido.')); };
+  } catch (e) { if (turno === turnoCamara) falloCamara(e); }
+}
+function falloCamara(e) {
+  sueltaCamara();
+  $('cam-texto').textContent = e.message;
+  $('cam-barra').hidden = true; $('cam-fallo').hidden = false;
+}
+// Devuelve { imagen, lado } con el fotograma y el tamaño de la guía en píxeles de la foto, o null si se cancela.
+function fotografia() {
+  return new Promise(ok => {
+    resuelveCamara = ok;
+    $('d-camara').showModal();
+    ponGuia($('cam-zona'));
+    enciendeCamara();
+  });
+}
+function cierraCamara(resultado = null) {
+  sueltaCamara();
+  const ok = resuelveCamara; resuelveCamara = null;
+  if ($('d-camara').open) $('d-camara').close();
+  if (ok) ok(resultado);
+}
+$('d-camara').addEventListener('close', () => cierraCamara());
+$('cam-cerrar').onclick = $('cam-salir').onclick = () => cierraCamara();
+$('cam-reintentar').onclick = enciendeCamara;
+$('cam-nativa').onclick = () => { $('f-camara').click(); cierraCamara(); };
+$('cam-disparo').onclick = intenta(async () => {
+  const v = $('cam-video'), z = $('cam-zona');
+  if (!v.videoWidth) return;
+  const escala = Math.max(z.clientWidth / v.videoWidth, z.clientHeight / v.videoHeight);
+  cierraCamara({ imagen: lienzo(v, v.videoWidth, v.videoHeight, ORIGINAL_PX), lado: ponGuia(z) / escala * Math.min(1, ORIGINAL_PX / Math.max(v.videoWidth, v.videoHeight)) });
+});
+$('cam-luz').onclick = intenta(async () => {
+  const on = $('cam-luz').getAttribute('aria-pressed') !== 'true';
+  if (!flujo) return;
+  await flujo.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] });
+  $('cam-luz').setAttribute('aria-pressed', String(on));
+  $('cam-luz').textContent = on ? 'Quitar luz' : 'Luz';
+});
+
+/* ========== Encuadre circular ========== */
+// x, y: desplazamiento del centro de la foto respecto al centro del círculo. s: escala en pantalla.
+let enc = null;
+function encuadra(imagen, lado, textoCancelar) {
+  return new Promise(ok => {
+    if (enc) terminaEncuadre(null);
+    const z = $('enc-zona');
+    z.prepend(imagen);
+    $('enc-cancelar').textContent = textoCancelar;
+    $('d-encuadre').showModal();
+    const d = ponGuia(z), corto = Math.min(imagen.width, imagen.height);
+    enc = { imagen, d, corto, x: 0, y: 0, s: d / Math.min(corto, lado || corto), dedos: new Map(), ok };
+    pintaEncuadre();
+  });
+}
+const limitesZoom = () => { const min = enc.d / enc.corto; return [min, Math.max(min * 4, enc.d / 250)]; };
+function pintaEncuadre() {
+  const { imagen: i, d } = enc, [min, max] = limitesZoom();
+  enc.s = Math.min(max, Math.max(min, enc.s));
+  const mx = (i.width * enc.s - d) / 2, my = (i.height * enc.s - d) / 2;
+  enc.x = Math.min(mx, Math.max(-mx, enc.x)); enc.y = Math.min(my, Math.max(-my, enc.y));
+  i.style.transform = `translate(${enc.x - i.width * enc.s / 2}px, ${enc.y - i.height * enc.s / 2}px) scale(${enc.s})`;
+  $('enc-zoom').value = 100 * Math.log(enc.s / min) / Math.log(max / min);
+}
+function ampliaEncuadre(s, px = 0, py = 0) {
+  const [min, max] = limitesZoom(), nuevo = Math.min(max, Math.max(min, s)), k = nuevo / enc.s;
+  enc.x = px - (px - enc.x) * k; enc.y = py - (py - enc.y) * k; enc.s = nuevo;
+  pintaEncuadre();
+}
+function terminaEncuadre(resultado) {
+  if (!enc) return;
+  const { ok, imagen } = enc; enc = null;
+  imagen.remove(); imagen.style.transform = '';
+  if ($('d-encuadre').open) $('d-encuadre').close();
+  ok(resultado);
+}
+{
+  const z = $('enc-zona');
+  const punto = e => { const r = z.getBoundingClientRect(); return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }; };
+  const resumen = () => { const p = [...enc.dedos.values()]; return p.length < 2 ? { ...p[0], sep: 0 }
+    : { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, sep: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }; };
+  z.addEventListener('pointerdown', e => { if (enc && enc.dedos.size < 2) { z.setPointerCapture(e.pointerId); enc.dedos.set(e.pointerId, punto(e)); } });
+  z.addEventListener('pointermove', e => {
+    if (!enc || !enc.dedos.has(e.pointerId)) return;
+    const antes = resumen(); enc.dedos.set(e.pointerId, punto(e)); const ahora = resumen();
+    enc.x += ahora.x - antes.x; enc.y += ahora.y - antes.y;
+    if (antes.sep > 0 && ahora.sep > 0) ampliaEncuadre(enc.s * ahora.sep / antes.sep, ahora.x, ahora.y); else pintaEncuadre();
+  });
+  for (const t of ['pointerup', 'pointercancel']) z.addEventListener(t, e => { if (enc) enc.dedos.delete(e.pointerId); });
+  z.addEventListener('wheel', e => { if (!enc) return; e.preventDefault(); const p = punto(e); ampliaEncuadre(enc.s * Math.exp(-e.deltaY / 500), p.x, p.y); }, { passive: false });
+}
+$('enc-zoom').oninput = () => { const [min, max] = limitesZoom(); ampliaEncuadre(min * Math.pow(max / min, $('enc-zoom').value / 100)); };
+$('d-encuadre').addEventListener('close', () => terminaEncuadre(null));
+$('enc-cancelar').onclick = () => terminaEncuadre(null);
+$('enc-aceptar').onclick = intenta(async () => {
+  if (!enc) return;
+  const { imagen: i, d, s, x, y } = enc, lado = d / s, t = Math.max(1, Math.min(MAX_PX, Math.round(lado)));
+  const c = el('canvas', { width: t, height: t }), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(i, i.width / 2 - x / s - lado / 2, i.height / 2 - y / s - lado / 2, lado, lado, 0, 0, t, t);
+  terminaEncuadre(aJpeg(c, CALIDAD));
+});
+addEventListener('resize', () => {
+  if ($('d-camara').open) ponGuia($('cam-zona'));
+  if (enc) { const d = ponGuia($('enc-zona')), k = d / enc.d; enc.d = d; enc.s *= k; enc.x *= k; enc.y *= k; pintaEncuadre(); }
+});
 
 /* ========== Gemini ========== */
 function claveValida() {
@@ -444,13 +645,13 @@ function claveValida() {
   if (!/^[\x21-\x7e]+$/.test(k)) throw new ErrorApp('API key mal copiada', 'La clave contiene espacios o caracteres no válidos. Vuelve a pegarla en Ajustes.');
   return k;
 }
-async function llama(url, opciones, cancelador) {
+async function llama(modelo, metodo, opciones, cancelador) {
   const clave = claveValida();
   let agotado = false;
   const reloj = setTimeout(() => { agotado = true; cancelador.abort(); }, ESPERA_MS);
   let r, cuerpo;
   try {
-    r = await fetch(url, { ...opciones, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, signal: cancelador.signal });
+    r = await fetch(`${API}/${encodeURIComponent(modelo)}${metodo}`, { ...opciones, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, signal: cancelador.signal });
     cuerpo = await r.text();
   } catch (e) {
     if (agotado) throw new ErrorApp('Tiempo de espera agotado', `Gemini no ha respondido en ${ESPERA_MS / 1000} segundos. Las fotos siguen aquí: puedes reintentar.`);
@@ -459,11 +660,11 @@ async function llama(url, opciones, cancelador) {
   } finally { clearTimeout(reloj); }
   let json = null;
   try { json = JSON.parse(cuerpo); } catch { /* se trata abajo */ }
-  if (!r.ok) throw errorHttp(r.status, json, cuerpo);
+  if (!r.ok) throw errorHttp(r.status, json, cuerpo, modelo);
   if (!json) throw new ErrorApp('Respuesta de la API ilegible', 'Gemini ha devuelto algo que no es JSON.', cuerpo || '(respuesta vacía)');
   return json;
 }
-function errorHttp(codigo, json, cuerpo) {
+function errorHttp(codigo, json, cuerpo, modelo) {
   const e = (json && json.error) || {}, detalles = Array.isArray(e.details) ? e.details : [];
   const original = e.message || cuerpo.slice(0, 300) || 'Sin mensaje.';
   const crudo = json ? JSON.stringify(json, null, 2) : cuerpo;
@@ -477,26 +678,58 @@ function errorHttp(codigo, json, cuerpo) {
       : espera ? `Reintenta en ${Math.ceil(espera)} segundos.` : 'Espera un minuto y reintenta, o cambia de modelo en Ajustes.';
   } else if (invalida) { t = `API key rechazada (${codigo})`; ayuda = 'Revisa la clave en Ajustes.'; }
   else if (codigo === 403) { t = 'Acceso denegado (403)'; ayuda = 'Revisa los permisos y las restricciones de la clave en Google AI Studio.'; }
-  else if (codigo === 404) { t = 'Modelo no encontrado (404)'; ayuda = `Revisa en Ajustes el modelo "${modeloActual()}".`; }
+  else if (codigo === 404) { t = 'Modelo no encontrado (404)'; ayuda = `Revisa en Ajustes el modelo "${modelo}".`; }
   else if (codigo >= 500) { t = `Gemini no está disponible (${codigo})`; ayuda = 'Es un fallo de Google: reintenta en un momento.'; }
-  return new ErrorApp(t, [ayuda, `Mensaje de Google: ${original}`].filter(Boolean).join(' '), crudo);
+  return new ErrorApp(t, [ayuda, `Mensaje de Google: ${original}`].filter(Boolean).join(' '), crudo, codigo);
 }
-async function identifica(fotos, cancelador) {
+const pausa = (ms, senal) => new Promise((ok, ko) => {
+  if (senal.aborted) return ko(new DOMException('Cancelado', 'AbortError'));
+  const cancela = () => { clearTimeout(t); ko(new DOMException('Cancelado', 'AbortError')); };
+  const t = setTimeout(() => { senal.removeEventListener('abort', cancela); ok(); }, ms);
+  senal.addEventListener('abort', cancela, { once: true });
+});
+// Saturación (5xx): un reintento con el modelo elegido y luego los demás. Sin cuota (429): pasa al siguiente.
+async function llamaConAlternativas(metodo, opciones, cancelador, avisa) {
+  const elegido = modeloActual(), fallos = [];
+  for (const modelo of [elegido, ...Object.keys(MODELOS).filter(m => m !== elegido)]) {
+    for (let intento = 1; ; intento++) {
+      try { return { json: await llama(modelo, metodo, opciones, cancelador), modelo }; }
+      catch (e) {
+        const saturado = e.codigo >= 500, alternativo = modelo !== elegido;
+        if (!saturado && e.codigo !== 429 && !(alternativo && [400, 403, 404].includes(e.codigo))) throw e;
+        fallos.push({ modelo, e });
+        if (saturado && !alternativo && intento === 1) {
+          avisa(`${nombreModelo(modelo)} está saturado. Reintentando…`);
+          await pausa(2500, cancelador.signal);
+          continue;
+        }
+        avisa(`${nombreModelo(modelo)} no puede responder ahora. Probando con otro modelo…`);
+        break;
+      }
+    }
+  }
+  const { e } = fallos[0], probados = [...new Set(fallos.map(f => `${nombreModelo(f.modelo)} (${f.e.codigo})`))];
+  throw new ErrorApp(e.titulo, `${e.message.replace(/[^.]$/, "$&.")} Ningún modelo ha respondido: ${probados.join(', ')}. Tus fotos siguen aquí.`,
+    fallos.map(f => `${f.modelo}\n${f.e.detalle}`).join('\n\n'), e.codigo);
+}
+async function identifica(fotos, cancelador, avisa) {
   const parts = [];
   for (const c of CARAS) if (fotos[c]) parts.push(
     { text: `Foto del ${c}:` },
     { inlineData: { mimeType: 'image/jpeg', data: fotos[c].slice(fotos[c].indexOf(',') + 1) } });
   const faltan = CARAS.filter(c => !fotos[c]);
   parts.push({ text: 'Identifica esta moneda.' + (faltan.length ? ` No hay foto del ${faltan[0]}: tenlo en cuenta en la confianza.` : '') });
-  const json = await llama(`${API}/${encodeURIComponent(modeloActual())}:generateContent`, {
+  const { json, modelo } = await llamaConAlternativas(':generateContent', {
     method: 'POST',
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: INSTRUCCIONES }] },
       contents: [{ role: 'user', parts }],
       generationConfig: { responseMimeType: 'application/json', responseJsonSchema: ESQUEMA }
     })
-  }, cancelador);
-  return interpreta(json);
+  }, cancelador, avisa);
+  const r = interpreta(json);
+  r.moneda.modelo = modelo;
+  return r;
 }
 function interpreta(json) {
   const crudo = JSON.stringify(json, null, 2);
@@ -525,6 +758,7 @@ function limpia(d) {
   for (const id of IDS) m[id] = /^null$/i.test(texto(d[id])) ? '' : texto(d[id]);
   if (!Object.keys(TIPOS).includes(m.tipo)) m.tipo = '';
   m.inscripciones = texto(d.inscripciones);
+  m.modelo = texto(d.modelo);
   m.confianza = NIVELES.includes(d.confianza) ? d.confianza : '';
   m.campos_dudosos = Array.isArray(d.campos_dudosos) ? d.campos_dudosos.filter(x => IDS.includes(x) && m[x]) : [];
   return m;
@@ -575,6 +809,7 @@ function pintaFicha(caja, m, alCambiar) {
     const p = el('p', { className: 'confianza', textContent: `Confianza ${m.confianza}. ${frase[m.confianza]}` });
     p.dataset.nivel = m.confianza; nodos.push(p);
   }
+  if (m.modelo) nodos.push(el('p', { className: 'suave', textContent: `Identificada con ${nombreModelo(m.modelo)}.` }));
   nodos.push(ficha);
   for (const c of CAMPOS) {
     const campo = el('div', { className: 'renglon' + (m.campos_dudosos.includes(c.id) ? ' dudoso' : '') });
@@ -606,6 +841,7 @@ function amplia(src) { $('visor').querySelector('img').src = src; $('visor').sho
 
 /* ========== Vista: identificar ========== */
 let borrador = { fotos: {}, moneda: null }, enCurso = null, caraActiva = 'anverso', guardando = false;
+let originales = {}; // fotos sin recortar, solo en memoria, para poder reajustarlas
 let colaBorrador = Promise.resolve(), relojBorrador;
 function persisteBorrador() {
   clearTimeout(relojBorrador); relojBorrador = null;
@@ -618,13 +854,13 @@ const persisteLuego = () => { clearTimeout(relojBorrador); relojBorrador = setTi
 function pintaCaras() {
   $('caras').replaceChildren(...CARAS.map(c => {
     const nombre = c === 'anverso' ? 'Anverso' : 'Reverso', foto = borrador.fotos[c];
-    const pide = entrada => () => { caraActiva = c; $(entrada).click(); };
-    const hueco = el('button', { className: 'hueco' + (foto ? ' lleno' : ''), ariaLabel: foto ? `Ampliar ${c}` : `Hacer foto del ${c}`,
-      onclick: foto ? () => amplia(foto) : pide('f-camara') }, foto ? el('img', { src: foto, alt: '' }) : nombre);
+    
+    const hueco = el('button', { className: 'hueco' + (foto ? ' lleno' : ''), ariaLabel: foto ? `Ajustar foto del ${c}` : `Hacer foto del ${c}`, disabled: !!enCurso,
+      onclick: () => foto ? reajusta(c) : conCamara(c) }, foto ? el('img', { src: foto, alt: '' }) : nombre);
     return el('div', { className: 'cara' }, hueco,
       el('div', { className: 'acciones' },
-        el('button', { textContent: 'Cámara', ariaLabel: `Cámara: ${c}`, disabled: !!enCurso, onclick: pide('f-camara') }),
-        el('button', { textContent: 'Galería', ariaLabel: `Galería: ${c}`, disabled: !!enCurso, onclick: pide('f-galeria') })));
+        el('button', { textContent: 'Cámara', ariaLabel: `Cámara: ${c}`, disabled: !!enCurso, onclick: () => conCamara(c) }),
+        el('button', { textContent: 'Galería', ariaLabel: `Galería: ${c}`, disabled: !!enCurso, onclick: () => { caraActiva = c; $('f-galeria').click(); } })));
   }));
 }
 function pintaIdentificar() {
@@ -645,15 +881,36 @@ function ponFicha(m) {
   pintaIdentificar();
   persisteBorrador();
 }
+function ponFoto(cara, foto, original) {
+  borrador.fotos[cara] = foto; originales[cara] = original;
+  $('error').hidden = true;
+  pintaIdentificar();
+  persisteBorrador();
+}
+const conCamara = intenta(async cara => {
+  caraActiva = cara;
+  for (;;) {
+    const toma = await fotografia();
+    if (!toma) return;
+    const foto = await encuadra(toma.imagen, toma.lado, 'Repetir');
+    if (foto) { ponFoto(cara, foto, toma.imagen); return; }
+  }
+});
+const reajusta = intenta(async cara => {
+  const original = originales[cara] || await abreFoto(borrador.fotos[cara]);
+  const foto = await encuadra(original, 0, 'Cancelar');
+  if (foto) ponFoto(cara, foto, original);
+});
 const recibeFoto = intenta(async ev => {
   const entrada = ev.target, archivo = entrada.files[0], cara = caraActiva;
   entrada.value = '';
   if (!archivo) return;
   $('error').hidden = true;
-  try { borrador.fotos[cara] = await comprime(archivo); }
+  let original;
+  try { original = await abreArchivo(archivo); }
   catch (e) { pintaError($('error'), e); return; }
-  pintaIdentificar();
-  persisteBorrador();
+  const foto = await encuadra(original, 0, 'Cancelar');
+  if (foto) ponFoto(cara, foto, original);
 });
 $('f-camara').onchange = recibeFoto;
 $('f-galeria').onchange = recibeFoto;
@@ -665,7 +922,7 @@ $('b-identificar').onclick = async () => {
   $('cargando-texto').textContent = 'Mirando las fotos…';
   pintaIdentificar();
   let r = null, fallo = null;
-  try { r = await identifica(borrador.fotos, control); } catch (e) { fallo = e; }
+  try { r = await identifica(borrador.fotos, control, t => { $('cargando-texto').textContent = t; }); } catch (e) { fallo = e; }
   enCurso = null;
   if (r) {
     if (!r.identificable) {
@@ -684,6 +941,7 @@ $('b-cancelar').onclick = () => enCurso && enCurso.abort();
 $('b-manual').onclick = () => { ponFicha(limpia({})); $('titulo-ficha').scrollIntoView(); };
 async function vaciaBorrador() {
   borrador = { fotos: {}, moneda: null };
+  originales = {};
   $('error').hidden = true;
   pintaIdentificar();
   await persisteBorrador();
@@ -762,7 +1020,7 @@ $('b-borrar').onclick = intenta(async () => {
 });
 
 /* ========== Exportar ========== */
-const COLUMNAS = ['id', ...IDS, 'confianza', 'inscripciones', 'creada', 'actualizada'];
+const COLUMNAS = ['id', ...IDS, 'confianza', 'modelo', 'inscripciones', 'creada', 'actualizada'];
 function ofreceArchivo(partes, tipo, extension) {
   const nombre = `monedas-${new Date().toLocaleDateString('sv')}.${extension}`;
   const archivo = new File(partes, nombre, { type: tipo }), url = URL.createObjectURL(archivo);
@@ -870,7 +1128,17 @@ function enlazaAjuste(id, clave, def = '') {
   $(id).addEventListener('input', () => { ajuste.pon(clave, $(id).value.trim()); if (id !== 'a-tema') $('prueba').hidden = true; });
 }
 enlazaAjuste('a-clave', 'clave');
-enlazaAjuste('a-modelo', 'modelo', MODELO_DEFECTO);
+$('a-modelo').append(...Object.entries({ ...MODELOS, otro: 'Otro…' }).map(([value, textContent]) => el('option', { value, textContent })));
+$('a-modelo').value = MODELOS[modeloActual()] ? modeloActual() : 'otro';
+$('a-otro').value = MODELOS[modeloActual()] ? '' : modeloActual();
+$('campo-otro').hidden = $('a-modelo').value !== 'otro';
+$('a-modelo').addEventListener('change', () => {
+  const otro = $('a-modelo').value === 'otro';
+  $('campo-otro').hidden = !otro; $('prueba').hidden = true;
+  if (otro) $('a-otro').focus();
+  ajuste.pon('modelo', otro ? $('a-otro').value.trim() : $('a-modelo').value);
+});
+$('a-otro').addEventListener('input', () => { ajuste.pon('modelo', $('a-otro').value.trim()); $('prueba').hidden = true; });
 enlazaAjuste('a-ebay', 'ebay', 'www.ebay.es');
 enlazaAjuste('a-numista', 'numista');
 enlazaAjuste('a-tema', 'tema', 'oscuro');
@@ -890,11 +1158,21 @@ $('b-probar').onclick = async () => {
   $('b-probar').disabled = true;
   caja.className = 'caja'; caja.textContent = 'Comprobando…'; caja.hidden = false;
   try {
-    const j = await llama(`${API}/${encodeURIComponent(modeloActual())}`, {}, new AbortController());
+    const j = await llama(modeloActual(), '', {}, new AbortController());
     caja.textContent = `Clave y modelo correctos: ${j.displayName || modeloActual()}.`;
   } catch (e) { caja.className = 'caja error'; pintaError(caja, e); }
   $('b-probar').disabled = false;
 };
+async function pintaPermiso() {
+  let estado = '';
+  try { estado = (await navigator.permissions.query({ name: 'camera' })).state; } catch { /* no todos los navegadores lo permiten */ }
+  $('cam-permiso').textContent = { granted: 'La app ya tiene permiso para usar la cámara.', denied: 'La cámara está bloqueada para esta app.' }[estado] || 'La app necesita tu permiso para hacer fotos sin salir de ella.';
+  $('b-permiso').hidden = estado === 'granted';
+}
+$('b-permiso').onclick = intenta(async () => {
+  try { (await pideCamara()).getTracks().forEach(t => t.stop()); toast('Cámara permitida'); }
+  finally { await pintaPermiso(); }
+});
 async function pintaAlmacen() {
   $('almacen').textContent = '';
   if (!navigator.storage || !navigator.storage.estimate) return;
@@ -916,11 +1194,15 @@ const navega = intenta(async () => {
   if (v === 'identificar') { pintaIdentificar(); if (borrador.moneda) pintaFicha($('form-nueva'), borrador.moneda, persisteLuego); }
   if (v === 'coleccion') await pintaColeccion();
   if (v === 'moneda') await pintaDetalle(location.hash.split('/')[1]);
-  if (v === 'ajustes') await pintaAlmacen();
+  if (v === 'ajustes') { await pintaPermiso(); await pintaAlmacen(); }
 });
 addEventListener('hashchange', navega);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'hidden') return;
+  if (document.visibilityState !== 'hidden') {
+    if ($('d-camara').open && !flujo && $('cam-fallo').hidden) enciendeCamara();
+    return;
+  }
+  if (flujo) sueltaCamara(); // no deja la cámara encendida en segundo plano
   if (relojBorrador) persisteBorrador();
   guardaDetalle().catch(e => console.error(e));
 });
@@ -929,19 +1211,41 @@ addEventListener('unhandledrejection', e => avisaError(e.reason instanceof Error
 addEventListener('error', e => { if (e.error) avisaError(e.error); });
 
 /* ========== Instalación en la pantalla de inicio ========== */
+// Moneda de oro con un perfil laureado, sobre la madera de la bandeja. Se dibuja en una cuadrícula de 100 x 100.
 function icono(t) {
-  const c = el('canvas', { width: t, height: t }), g = c.getContext('2d'), m = t / 2;
-  const disco = (x, y, r, color) => { g.beginPath(); g.arc(x, y, r * t, 0, 7); g.fillStyle = color; g.fill(); };
-  g.fillStyle = '#7d3823'; g.fillRect(0, 0, t, t);
-  for (let i = 0; i < 26; i++) { // vetas
-    const y = (i + .5) * t / 26, o = Math.sin(i * 2.4) * t * .02;
-    g.strokeStyle = `rgba(45,14,6,${.16 + .16 * Math.abs(Math.sin(i * 1.7))})`; g.lineWidth = t * (.006 + .012 * Math.abs(Math.sin(i * 3.1)));
-    g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(t * .3, y + o, t * .7, y - o, t, y + o * .6); g.stroke();
+  const c = el('canvas', { width: t, height: t }), g = c.getContext('2d');
+  g.scale(t / 100, t / 100);
+  const degradado = (x0, y0, x1, y1, ...colores) => { const d = g.createLinearGradient(x0, y0, x1, y1); colores.forEach((k, i) => d.addColorStop(i / (colores.length - 1), k)); return d; };
+  const disco = (x, y, r, color) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = color; g.fill(); };
+  // Madera
+  g.fillStyle = degradado(0, 0, 100, 100, '#a04c2f', '#7c3520', '#5a2314'); g.fillRect(0, 0, 100, 100);
+  for (let i = 0; i < 24; i++) {
+    const y = (i + .5) * 100 / 24, o = Math.sin(i * 2.4) * 2.4;
+    g.strokeStyle = `rgba(45,14,6,${.12 + .16 * Math.abs(Math.sin(i * 1.7))})`; g.lineWidth = .5 + 1.2 * Math.abs(Math.sin(i * 3.1));
+    g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(30, y + o, 70, y - o, 100, y + o * .6); g.stroke();
   }
-  disco(m, m + t * .02, .37, '#32120a'); disco(m, m, .36, '#c9c5ba');
-  for (let i = 0; i < 44; i++) { const a = i * Math.PI / 22; disco(m + Math.cos(a) * t * .315, m + Math.sin(a) * t * .315, .011, '#7d786d'); }
-  g.fillStyle = '#3a362f'; g.font = `700 ${t * .4}px Georgia, "Noto Serif", serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('1', m, m + t * .02);
+  // Moneda
+  g.save(); g.shadowColor = 'rgba(20,5,0,.7)'; g.shadowBlur = t * .05; g.shadowOffsetY = t * .02; disco(50, 50, 38, '#6b430f'); g.restore();
+  disco(50, 50, 38, degradado(24, 22, 76, 78, '#fff0b8', '#dda63a', '#8a5714'));
+  disco(50, 50, 35.4, degradado(24, 22, 76, 78, '#9a6418', '#d29a33', '#ffe9a6'));
+  disco(50, 50, 34.4, degradado(26, 20, 74, 80, '#f7d57c', '#e0ab42', '#bd7f22'));
+  for (let i = 0; i < 48; i++) { const n = i * Math.PI / 24, x = 50 + Math.cos(n) * 31.7, y = 50 + Math.sin(n) * 31.7; disco(x + .25, y + .3, .95, '#8d5a15'); disco(x, y, .85, '#ffe7a1'); }
+  // Relieve: sombra abajo a la derecha, luz arriba a la izquierda
+  const relieve = (forma, color) => { for (const [d, k] of [[.8, 'rgba(94,54,8,.75)'], [-.6, '#fff3c4'], [0, color]]) { g.save(); g.translate(d, d); g.fillStyle = k; g.fill(forma); g.restore(); } };
+  // Perfil genérico con corona de laurel
+  relieve(new Path2D('M39 74 C41 68 41.5 64 39 59.5 C32 56 29.5 47 31.5 39.5 C34 30 42 25 51 25.5 C59.5 26 64.5 31 65 37.5 C65.1 39.5 65 41 65.3 42.5 C65.6 44.2 68.8 48 70 50.3 C70.5 51.6 69.2 52.3 67 52.5 C67.2 53.4 68.4 54.3 68.1 55.2 C67.9 56 66.9 56.2 66.6 56.6 C67.5 57 67.9 58 67.2 58.9 C66.6 59.6 67.3 60.6 67 62.3 C66.5 65 63.5 65.8 60.5 65.3 C58.8 65 57.5 64.6 56.5 64.3 C56 68 57.5 71.5 61 74.5 C54 77.3 45.5 77.2 39 74Z'), '#e9b850');
+  // Pelo
+  relieve(new Path2D('M64.6 35 C60 36.8 56.5 37 54.5 40.5 C53.5 43 54.5 45.5 52.5 47.5 C50 46 46.8 47.5 47 51 C47.2 54 45.5 57.5 42.5 60.5 C40.5 61.5 39.5 60.5 38.7 59.3 C32 56 29.5 47 31.5 39.5 C34 30 42 25 51 25.5 C58.5 26 63.5 30 64.6 35Z'), '#c98f2e');
+  g.lineCap = 'round'; g.strokeStyle = 'rgba(105,62,10,.8)'; g.lineWidth = .9;
+  for (const d of ['M36 53 Q39 57 43 56.5', 'M34 47 Q37 52 43.5 51.5', 'M46 28.5 Q53 27 60 31.5', 'M38 31.5 Q35 35 34 39']) g.stroke(new Path2D(d));
+  // Laurel, oreja, ojo y boca
+  for (const [x, y, n] of [[35, 45, 60], [38.5, 40.5, -65], [38.5, 47, 15], [42.5, 36.5, -50], [43.5, 43, 5], [48, 33.5, -40], [49, 40, 0], [54, 31.8, -30], [54.5, 37, 8], [60, 33.5, -8]]) {
+    const hoja = new Path2D(); hoja.addPath(new Path2D('M-4 0 Q0 -2.7 4.2 0 Q0 2.7 -4 0Z'), new DOMMatrix().translate(x, y).rotate(n)); relieve(hoja, '#f6d67f');
+  }
+  relieve(new Path2D('M48.5 49 C51.5 47.3 53.3 50 52 52.7 C51.2 54.6 49.8 56 48.9 54.8 C48.2 53.5 49.5 52 48.5 49Z'), '#f0c566');
+  g.strokeStyle = '#6b3d0a'; g.lineWidth = 1.1;
+  for (const d of ['M59.3 42 Q61.8 40.2 64.2 41.7', 'M60.3 45 Q62 43.5 63.9 44.7', 'M63.3 56.7 L66.3 56.6']) g.stroke(new Path2D(d));
+  disco(62.4, 45.2, .9, '#6b3d0a');
   return c.toDataURL('image/png');
 }
 function preparaInstalacion() {
@@ -949,7 +1253,7 @@ function preparaInstalacion() {
   if (!/^https?:$/.test(location.protocol)) return;
   const inicio = location.origin + location.pathname;
   const manifiesto = { id: inicio, name: 'Monedas', short_name: 'Monedas', lang: 'es', start_url: inicio, scope: new URL('./', inicio).href, display: 'standalone',
-    background_color: '#1c1b19', theme_color: '#1c1b19', icons: [192, 512].map(t => ({ src: icono(t), sizes: `${t}x${t}`, type: 'image/png', purpose: 'any' })) };
+    background_color: '#1c1b19', theme_color: '#1c1b19', icons: [192, 512].map(t => ({ src: icono(t), sizes: `${t}x${t}`, type: 'image/png', purpose: 'any maskable' })) };
   document.head.append(el('link', { rel: 'manifest', href: 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifiesto)) }));
 }
 
