@@ -233,6 +233,9 @@ summary { cursor: pointer; padding: 12px 0; }
 .mira { margin: 4px 0 18px; padding: 15px 15px 14px; border-radius: 8px; background: #f0dfb4; box-shadow: inset 0 0 0 1px #b58a3c, inset 0 0 0 4px #f0dfb4, inset 0 0 0 5px rgba(150,108,38,.4); }
 .mira h3 { margin: 0 0 8px; font: 600 1.32rem/1.15 var(--romana); }
 .mira p { margin: 0 0 8px; }
+.mira .boton { display: block; margin: 12px 0 10px; }
+.cuidado { margin: 14px 0 0; }
+#dialogo .cargando { margin-bottom: 18px; }
 .mira .origen { font-size: .85rem; color: var(--tinta-suave); }
 .mira > .pila, .mira > p + button { margin-top: 12px; }
 .mira > p + button { width: 100%; }
@@ -426,6 +429,7 @@ dialog h2 { margin-top: 0; }
   <section id="v-identificar">
     <h1>Nueva pieza</h1>
     <p class="suave" id="id-ayuda">Haz una foto de cada cara y te digo qué moneda es. Con una sola también vale.</p>
+    <p class="suave" id="id-limpiar">No la limpies antes de la foto. Limpiar una moneda casi siempre le quita valor, y no se puede deshacer.</p>
     <div id="sin-clave" class="caja aviso" hidden>
       <strong>Falta la API key de Gemini.</strong> Para identificar piezas, <a href="#ajustes">ponla en Ajustes</a>.
     </div>
@@ -461,7 +465,7 @@ dialog h2 { margin-top: 0; }
   <section id="v-monton" hidden>
     <h1>Un montón de monedas</h1>
     <div id="mo-sin-clave" class="caja aviso" hidden><strong>Falta la API key de Gemini.</strong> <a href="#ajustes">Ponla en Ajustes</a>.</div>
-    <p id="mo-ayuda">Extiende las monedas sin que se tapen, veinte como mucho, y hazles una foto desde arriba con buena luz. Te digo cuáles merece la pena mirar de cerca. Toda la foto gasta una sola consulta de tu cuota.</p>
+    <p id="mo-ayuda">Extiende las monedas sin que se tapen, veinte como mucho, y hazles una foto desde arriba con buena luz. No las limpies antes: perderían valor. Te digo cuáles merece la pena mirar de cerca. Toda la foto gasta una sola consulta de tu cuota.</p>
     <div id="mo-foto" class="monton" hidden></div>
     <div id="mo-error" class="caja error" role="alert" hidden></div>
     <div id="mo-cargando" class="pensando" hidden>
@@ -532,6 +536,7 @@ dialog h2 { margin-top: 0; }
     <div id="r-datos">
       <div class="papel"><p class="cifra" id="r-valor"></p><div class="ficha" id="r-cifras"></div></div>
       <div id="r-faltan" class="caja aviso" hidden><p id="r-faltan-texto"></p><button id="r-completar" style="width:100%">Completar con Gemini</button></div>
+      <div id="r-precios"><h2>Precios que no cuadran</h2><p class="suave">Lo que ha estimado Gemini no encaja con la rareza. Compruébalo antes de comprar o vender.</p><div class="lista"></div></div>
       <h2>Fundida, por su metal</h2>
       <div class="papel" id="r-metal"></div>
       <h2>De dónde son</h2>
@@ -655,7 +660,7 @@ dialog h2 { margin-top: 0; }
     <p class="suave" id="offline" role="status"></p>
     <p class="suave" id="almacen"></p>
     </div>
-    <p class="suave version">Versión 20, 24 de diciembre de 2026</p>
+    <p class="suave version">Versión 21, 24 de diciembre de 2026</p>
   </section>
 </main>
 
@@ -1119,8 +1124,6 @@ const TEXTOS = {
   "CSV no reconocido": ["CSV not recognised", "CSV nicht erkannt", "CSV non reconnu"],
   "La primera fila debe tener al menos la columna \"pais\" o \"denominacion\". Columnas encontradas: {0}.": ["The first row must have at least the column “pais” or “denominacion”. Columns found: {0}.", "Die erste Zeile muss mindestens die Spalte „pais“ oder „denominacion“ enthalten. Gefundene Spalten: {0}.", "La première ligne doit contenir au moins la colonne « pais » ou « denominacion ». Colonnes trouvées : {0}."],
   "ninguna": ["none", "keine", "aucune"],
-  "Copia demasiado grande": ["Backup too large", "Sicherung zu groß", "Sauvegarde trop volumineuse"],
-  "El archivo ocupa más de {0} MB y podría bloquear el móvil.": ["The file is larger than {0} MB and could freeze the phone.", "Die Datei ist größer als {0} MB und könnte das Handy blockieren.", "Le fichier dépasse {0} Mo et pourrait bloquer le téléphone."],
   "No se puede leer {0}: {1}": ["{0} can’t be read: {1}", "{0} lässt sich nicht lesen: {1}", "Impossible de lire {0} : {1}"],
   "JSON no reconocido": ["JSON not recognised", "JSON nicht erkannt", "JSON non reconnu"],
   "El archivo no contiene una lista \"monedas\".": ["The file doesn’t contain a “monedas” list.", "Die Datei enthält keine Liste „monedas“.", "Le fichier ne contient pas de liste « monedas »."],
@@ -1474,13 +1477,52 @@ const TEXTOS = {
   "Tengo muchas: mirar un montón de una vez": ["I have lots: check a whole pile at once", "Ich habe viele: einen ganzen Haufen ansehen", "J’en ai beaucoup : regarder tout un tas"],
   "Un montón de monedas": ["A pile of coins", "Ein Haufen Münzen", "Un tas de pièces"],
   "Ponla en Ajustes": ["Add it in Settings", "Trag ihn in den Optionen ein", "Ajoutez-la dans les Réglages"],
-  "Extiende las monedas sin que se tapen, veinte como mucho, y hazles una foto desde arriba con buena luz. Te digo cuáles merece la pena mirar de cerca. Toda la foto gasta una sola consulta de tu cuota.": ["Spread the coins out so they don’t overlap, twenty at most, and take a photo from above in good light. I’ll tell you which ones are worth a closer look. The whole photo uses just one request from your quota.", "Breite die Münzen aus, ohne dass sie sich verdecken, höchstens zwanzig, und fotografiere sie von oben bei gutem Licht. Ich sage dir, welche einen genaueren Blick wert sind. Das ganze Foto kostet nur eine Anfrage deines Kontingents.", "Étalez les pièces sans qu’elles se cachent, vingt au maximum, et prenez-les en photo d’en haut avec une bonne lumière. Je vous dis lesquelles méritent d’être vues de près. Toute la photo n’utilise qu’une seule requête de votre quota."],
+  "Extiende las monedas sin que se tapen, veinte como mucho, y hazles una foto desde arriba con buena luz. No las limpies antes: perderían valor. Te digo cuáles merece la pena mirar de cerca. Toda la foto gasta una sola consulta de tu cuota.": ["Spread the coins out so they don’t overlap, twenty at most, and take a photo from above in good light. Don’t clean them first: they would lose value. I’ll tell you which ones are worth a closer look. The whole photo uses just one request from your quota.", "Breite die Münzen aus, ohne dass sie sich verdecken, höchstens zwanzig, und fotografiere sie von oben bei gutem Licht. Reinige sie vorher nicht: Sie würden an Wert verlieren. Ich sage dir, welche einen genaueren Blick wert sind. Das ganze Foto kostet nur eine Anfrage deines Kontingents.", "Étalez les pièces sans qu’elles se cachent, vingt au maximum, et prenez-les en photo d’en haut avec une bonne lumière. Ne les nettoyez pas avant : elles perdraient de la valeur. Je vous dis lesquelles méritent d’être vues de près. Toute la photo n’utilise qu’une seule requête de votre quota."],
   "Echar un vistazo": ["Take a look", "Ansehen", "Jeter un coup d’œil"],
   "Quitar esta foto": ["Remove this photo", "Dieses Foto entfernen", "Retirer cette photo"],
   "Identificar de una en una": ["Identify one at a time", "Einzeln bestimmen", "Identifier une par une"],
   "Míralas bien": ["Worth a closer look", "Genau ansehen", "À regarder de près"],
   "De estas hay variantes que valen más. Ábrelas y te digo en qué fijarte.": ["Some varieties of these are worth more. Open one and I’ll tell you what to look for.", "Davon gibt es Varianten, die mehr wert sind. Öffne sie, und ich sage dir, worauf du achten musst.", "Il existe des variantes de celles-ci qui valent plus. Ouvrez-les et je vous dis où regarder."],
-  "Versión 20, 24 de diciembre de 2026": ["Version 20, 24 December 2026", "Version 20, 24. Dezember 2026", "Version 20, 24 décembre 2026"]
+  "Versión 21, 24 de diciembre de 2026": ["Version 21, 24 December 2026", "Version 21, 24. Dezember 2026", "Version 21, 24 décembre 2026"],
+  "le falta el final, como si la descarga se hubiera cortado.": ["the end is missing, as if the download had been cut short.", "das Ende fehlt, als wäre der Download abgebrochen.", "il manque la fin, comme si le téléchargement avait été interrompu."],
+  "hay algo que no debería estar en el carácter {0}: «{1}».": ["there is something that shouldn’t be there at character {0}: “{1}”.", "bei Zeichen {0} steht etwas, das dort nicht hingehört: „{1}“.", "il y a quelque chose qui ne devrait pas être là au caractère {0} : « {1} »."],
+  "la pieza {0} está dañada. {1}": ["item {0} is damaged. {1}", "Stück {0} ist beschädigt. {1}", "la pièce {0} est endommagée. {1}"],
+  "Copia no reconocida": ["Backup not recognised", "Sicherung nicht erkannt", "Sauvegarde non reconnue"],
+  "Una sola pieza ocupa más de {0} MB. No parece una copia de esta app.": ["A single item is larger than {0} MB. This doesn’t look like a backup from this app.", "Ein einziges Stück ist größer als {0} MB. Das sieht nicht nach einer Sicherung dieser App aus.", "Une seule pièce dépasse {0} Mo. Cela ne ressemble pas à une sauvegarde de cette appli."],
+  "No se puede abrir el archivo": ["The file can’t be opened", "Die Datei lässt sich nicht öffnen", "Impossible d’ouvrir le fichier"],
+  "Preparando la copia": ["Preparing the backup", "Sicherung wird vorbereitet", "Préparation de la sauvegarde"],
+  "Comprobando que se puede recuperar: {0} %": ["Checking that it can be restored: {0}%", "Prüfe, ob sie sich wiederherstellen lässt: {0} %", "Vérification qu’elle peut être restaurée : {0} %"],
+  "La copia no ha salido bien": ["The backup didn’t work", "Die Sicherung hat nicht geklappt", "La sauvegarde a échoué"],
+  "Tenía que llevar {0} piezas y {1} fotos, y se leen {2} y {3}. Vuelve a intentarlo.": ["It should contain {0} items and {1} photos, but {2} and {3} can be read. Try again.", "Sie sollte {0} Stücke und {1} Fotos enthalten, lesbar sind {2} und {3}. Versuch es noch einmal.", "Elle devait contenir {0} pièces et {1} photos, mais on en lit {2} et {3}. Réessayez."],
+  "Comprobada: se pueden recuperar {0} y {1}.": ["Checked: {0} and {1} can be restored.", "Geprüft: {0} und {1} lassen sich wiederherstellen.", "Vérifiée : {0} et {1} peuvent être restaurées."],
+  "1 foto": ["1 photo", "1 Foto", "1 photo"],
+  "{0} fotos": ["{0} photos", "{0} Fotos", "{0} photos"],
+  "Pesa demasiado para compartirla desde aquí. Descárgala y súbela después a Drive desde la carpeta de descargas.": ["It’s too big to share from here. Download it, then upload it to Drive from your downloads folder.", "Sie ist zu groß, um sie von hier zu teilen. Lade sie herunter und lade sie dann aus dem Download-Ordner in Drive hoch.", "Elle est trop lourde pour être partagée d’ici. Téléchargez-la, puis envoyez-la sur Drive depuis le dossier des téléchargements."],
+  "Archivo demasiado grande": ["File too large", "Datei zu groß", "Fichier trop volumineux"],
+  "No es una copia en JSON, y un CSV de más de {0} MB podría bloquear el móvil.": ["It isn’t a JSON backup, and a CSV larger than {0} MB could freeze the phone.", "Das ist keine JSON-Sicherung, und eine CSV mit mehr als {0} MB könnte das Handy blockieren.", "Ce n’est pas une sauvegarde JSON, et un CSV de plus de {0} Mo pourrait bloquer le téléphone."],
+  "Leyendo la copia": ["Reading the backup", "Sicherung wird gelesen", "Lecture de la sauvegarde"],
+  "Importando": ["Importing", "Wird importiert", "Importation"],
+  "Importación parada: {0} de {1}. Si vuelves a importar la copia, entran las que faltan.": ["Import stopped: {0} of {1}. Import the backup again to add the rest.", "Import angehalten: {0} von {1}. Importiere die Sicherung noch einmal, dann kommen die übrigen dazu.", "Importation arrêtée : {0} sur {1}. Importez de nouveau la sauvegarde pour ajouter les autres."],
+  "Es muy poco para una pieza «{0}». El precio o la rareza están mal.": ["That’s very little for a piece rated “{0}”. Either the price or the rarity is wrong.", "Das ist sehr wenig für ein Stück mit der Seltenheit „{0}“. Preis oder Seltenheit stimmt nicht.", "C’est très peu pour une pièce « {0} ». Le prix ou la rareté est faux."],
+  "Es demasiado para una pieza «{0}». El precio o la rareza están mal.": ["That’s too much for a piece rated “{0}”. Either the price or the rarity is wrong.", "Das ist zu viel für ein Stück mit der Seltenheit „{0}“. Preis oder Seltenheit stimmt nicht.", "C’est trop pour une pièce « {0} ». Le prix ou la rareté est faux."],
+  "Muy pocas monedas del mundo se han vendido por tanto.": ["Very few coins in the world have ever sold for that much.", "Nur sehr wenige Münzen der Welt wurden je für so viel verkauft.", "Très peu de pièces au monde se sont vendues à ce prix."],
+  "Es mucho dinero, y Gemini no sabe decir si es rara.": ["That’s a lot of money, and Gemini can’t say whether it’s rare.", "Das ist viel Geld, und Gemini kann nicht sagen, ob sie selten ist.", "C’est beaucoup d’argent, et Gemini ne sait pas dire si elle est rare."],
+  "dudoso": ["doubtful", "fraglich", "douteux"],
+  "Este precio no cuadra": ["This price doesn’t add up", "Dieser Preis passt nicht", "Ce prix ne colle pas"],
+  "Gemini la valora en {0}.": ["Gemini puts it at {0}.", "Gemini schätzt sie auf {0}.", "Gemini l’estime à {0}."],
+  "No compres ni vendas con esta cifra.": ["Don’t buy or sell based on this figure.", "Kaufe oder verkaufe nicht nach dieser Zahl.", "N’achetez pas et ne vendez pas sur la base de ce chiffre."],
+  "Mira antes por cuánto se han vendido otras iguales.": ["First check what others like it have sold for.", "Sieh erst nach, für wie viel gleiche Stücke verkauft wurden.", "Regardez d’abord à combien d’autres identiques se sont vendues."],
+  "Ver vendidas en eBay": ["See sold items on eBay", "Verkaufte bei eBay ansehen", "Voir les ventes sur eBay"],
+  "Si escribes tú el precio, este aviso se quita.": ["If you enter the price yourself, this notice goes away.", "Wenn du den Preis selbst einträgst, verschwindet dieser Hinweis.", "Si vous écrivez vous-même le prix, cet avis disparaît."],
+  "Es una cifra demasiado alta para fiarse sin comprobarla.": ["The figure is too high to trust without checking.", "Die Zahl ist zu hoch, um ihr ungeprüft zu glauben.", "Le chiffre est trop élevé pour s’y fier sans vérifier."],
+  "El precio estimado no cuadra, así que no sirve para comparar lo que pagaste.": ["The estimated price doesn’t add up, so it’s no use for comparing what you paid.", "Der geschätzte Preis passt nicht, deshalb taugt er nicht zum Vergleich mit dem, was du bezahlt hast.", "Le prix estimé ne colle pas, il ne permet donc pas de comparer avec ce que vous avez payé."],
+  "Ojo: 1 precio no cuadra": ["Watch out: 1 price doesn’t add up", "Achtung: 1 Preis passt nicht", "Attention : 1 prix ne colle pas"],
+  "Ojo: {0} precios no cuadran": ["Watch out: {0} prices don’t add up", "Achtung: {0} Preise passen nicht", "Attention : {0} prix ne collent pas"],
+  "Precios por comprobar ({0})": ["Prices to check ({0})", "Preise zum Prüfen ({0})", "Prix à vérifier ({0})"],
+  "Precios que no cuadran": ["Prices that don’t add up", "Preise, die nicht passen", "Prix qui ne collent pas"],
+  "Lo que ha estimado Gemini no encaja con la rareza. Compruébalo antes de comprar o vender.": ["Gemini’s estimate doesn’t fit the rarity. Check it before you buy or sell.", "Geminis Schätzung passt nicht zur Seltenheit. Prüfe sie, bevor du kaufst oder verkaufst.", "L’estimation de Gemini ne correspond pas à la rareté. Vérifiez avant d’acheter ou de vendre."],
+  "No la limpies antes de la foto. Limpiar una moneda casi siempre le quita valor, y no se puede deshacer.": ["Don’t clean it before taking the photo. Cleaning a coin almost always lowers its value, and it can’t be undone.", "Reinige sie nicht vor dem Foto. Eine Münze zu reinigen, mindert fast immer ihren Wert, und das lässt sich nicht rückgängig machen.", "Ne la nettoyez pas avant la photo. Nettoyer une pièce lui fait presque toujours perdre de la valeur, et c’est irréversible."],
+  "No la limpies ni la frotes: casi siempre pierde valor, y no se puede deshacer.": ["Don’t clean or rub it: it almost always loses value, and it can’t be undone.", "Nicht reinigen und nicht reiben: Sie verliert fast immer an Wert, und das lässt sich nicht rückgängig machen.", "Ne la nettoyez pas et ne la frottez pas : elle perd presque toujours de la valeur, et c’est irréversible."]
 };
 const N_IDIOMA = Object.keys(IDIOMAS).indexOf(IDIOMA) - 1;
 // T('texto') o T`texto con ${datos}`. Sin traducción, o en español, devuelve el propio texto.
@@ -1538,7 +1580,7 @@ const MODELO_DEFECTO = 'gemini-4-hydrogen';
 const RAPIDEZ = { low: T('Rápida: espera menos, falla más'), medium: T('Equilibrada (recomendada)'), high: T('A fondo: espera más, falla menos') };
 const sinNivel = new Set(); // modelos que no dejan elegirlo
 const nombreModelo = id => (MODELOS[id] || id).replace(/ \(.*/, '');
-const MAX_PX = 1024, CALIDAD = 0.85, CALIDAD_REAJUSTE = 0.92, MINI_PX = 320, ORIGINAL_PX = 2048, MAX_MEGAPIXELES = 64, MAX_ARCHIVO_MB = 40, MAX_COPIA_MB = 250, MAX_TEXTO = 4000, ESPERA_MS = 60000, ESPERA_CORTA_MS = 40000;
+const MAX_PX = 1024, CALIDAD = 0.85, CALIDAD_REAJUSTE = 0.92, MINI_PX = 320, ORIGINAL_PX = 2048, MAX_MEGAPIXELES = 64, MAX_ARCHIVO_MB = 40, MAX_TEXTO = 4000, ESPERA_MS = 60000, ESPERA_CORTA_MS = 40000;
 const CARAS = ['anverso', 'reverso'];
 const DE_CARA = {
   anverso: { nombre: T('Anverso'), ajustar: T('Ajustar foto del anverso'), hacer: T('Hacer foto del anverso'), repetir: T('Repetir foto del anverso'), es: T('Es la foto del anverso.'), camara: T('Cámara: anverso'), galeria: T('Galería: anverso'), ampliar: T('Ampliar anverso'), girar: T('Girar o ajustar: anverso') },
@@ -1601,7 +1643,7 @@ const BASICOS = { circulacion: ['pais', 'denominacion', 'anio'], conmemorativa: 
 const ORIGENES = { norma: T('Dato oficial: Reglamento (UE) 729/2014.'), oficial: T('Especificación del tipo según Gemini. Contrástala en Numista.'), estimada: T('Metales probables. Sin porcentajes, porque no constan con seguridad.') };
 
 const REGLAS_VALOR = `Precio: horquilla orientativa en euros de lo que suele pagar un coleccionista por esa pieza en ese estado (si no consta, en estado normal de circulación). Sé prudente: la mayoría de monedas corrientes valen muy poco. Una moneda de euro corriente y circulada vale su valor facial. Usa null en los dos extremos si no tienes base para estimarlo.
-Rareza: según la tirada y la frecuencia con que aparece esa pieza de ese año y ceca. "desconocida" si no lo sabes. No la deduzcas solo de la antigüedad.
+Rareza: según la tirada y la frecuencia con que aparece esa pieza de ese año y ceca. "desconocida" si no lo sabes. No la deduzcas solo de la antigüedad. Tiene que cuadrar con el precio: una pieza "comun" no vale cientos de euros, salvo por su metal o su antigüedad.
 Precio según el estado ("precios_estado"): lo que se paga por esa misma pieza en BC, MBC, EBC y SC, una horquilla por grado. Nunca baja al mejorar el estado, y el precio de la pieza tiene que cuadrar con el de su grado. Lista vacía si no tienes base para estimarlo.
 Oro y plata: ninguna horquilla puede quedar por debajo del valor del metal. Calcúlalo con la cotización que se te da, no con la que recuerdes.
 Datos de catálogo (peso, diámetro, grosor, canto y tirada): no se leen ni se miden en la foto, son los de la especificación de ese tipo y ese año. En piezas acuñadas a mano, el peso y el diámetro habituales. Pon null en cada dato que no conozcas: no lo calcules ni lo aproximes.
@@ -1809,9 +1851,12 @@ const borraMoneda = id => tx(['monedas', 'fotos'], 'readwrite', s => { s('moneda
 function cargaImagen(src) {
   return new Promise((ok, ko) => {
     const i = new Image();
-    // Se comprueba el tamaño antes de descomprimir: una imagen enorme puede dejar sin memoria al móvil.
-    i.onload = () => i.naturalWidth * i.naturalHeight <= MAX_MEGAPIXELES * 1e6 ? ok(i)
-      : ko(new ErrorApp(T('Foto demasiado grande'), T`Tiene más de ${MAX_MEGAPIXELES} megapíxeles. Usa una foto normal, sin el modo de alta resolución.`));
+    i.onload = () => {
+      i.onload = i.onerror = null; // si no, cada foto abierta se queda en memoria hasta cerrar la app
+      // Se comprueba el tamaño antes de descomprimir: una imagen enorme puede dejar sin memoria al móvil.
+      if (i.naturalWidth * i.naturalHeight <= MAX_MEGAPIXELES * 1e6) ok(i);
+      else ko(new ErrorApp(T('Foto demasiado grande'), T`Tiene más de ${MAX_MEGAPIXELES} megapíxeles. Usa una foto normal, sin el modo de alta resolución.`));
+    };
     i.onerror = () => ko(new ErrorApp(T('No se puede abrir la imagen'), T('El navegador no reconoce este formato. Prueba con JPG, PNG o WebP.')));
     i.src = src;
   });
@@ -2287,6 +2332,7 @@ function comparaCompra(m) {
   const p = cantidad(m.pagado), v = leePrecio(m.precio);
   if (p === null) return T('Escribe solo la cantidad en euros, por ejemplo 3,50.');
   if (!v) return T('Cuando la pieza tenga un precio estimado, aquí verás la comparación.');
+  if (precioRaro(m)) return T('El precio estimado no cuadra, así que no sirve para comparar lo que pagaste.');
   const [a, b] = v, valor = importe(a, b);
   return p < a ? T`Pagaste ${importe(a - p, b - p)} menos que el valor orientativo (${valor}).` : p > b ? T`Pagaste ${importe(p - b, p - a)} más que el valor orientativo (${valor}).` : T`Lo que pagaste está dentro del valor orientativo (${valor}).`;
 }
@@ -2396,8 +2442,8 @@ function metalDe(m) {
   if (!lleva.length) return null;
   if (t.includes('\n') || /banad|chapad|recubr|dorad|platead|plated|clad\b|gilt\b|gilded|coated|vergoldet|versilbert|plattiert|beschichtet|plaque|\bdoree?\b|argentee?\b/.test(t)) return { falta: T('Solo una parte de la pieza lleva oro o plata y no consta cuánto pesa.') };
   const parte = Object.fromEntries(lleva.map(k => [k, pureza(t, k)])), peso = numero(m.peso);
-  if (!lleva.some(k => parte[k])) return { falta: T('Falta el porcentaje de oro o plata en la composición.') };
-  if (!peso) return { falta: T('Falta el peso.') };
+  if (!lleva.some(k => parte[k])) return { falta: T('Falta el porcentaje de oro o plata en la composición.'), lleva };
+  if (!peso) return { falta: T('Falta el peso.'), lleva };
   const g = Object.fromEntries(lleva.filter(k => parte[k]).map(k => [k, peso * parte[k]]));
   return { g, euros: Object.entries(g).reduce((s, [k, x]) => s + x * precioMetal(k).valor, 0) };
 }
@@ -2633,7 +2679,8 @@ function avisosDe(m) {
 }
 // Falta que alguien la mire. Si es Gemini quien lo propone y ya ha visto que es la corriente, no se insiste.
 const porMirar = m => !m.revisada && avisosDe(m).some(v => !v.mito && !(v.gemini && v.senal === 'leida'));
-const puedeValer = m => { const v = avisosDe(m).find(x => x.euros); return v ? T`Puede valer ${importe(...v.euros)}` : T('Mírala bien'); };
+const deDudar = v => v.gemini && v.euros[1] > TOPE_SIN_RAREZA; // una variante que propone Gemini a un precio de pieza muy rara
+const puedeValer = m => { const v = avisosDe(m).find(x => x.euros && !deDudar(x)); return v ? T`Puede valer ${importe(...v.euros)}` : T('Mírala bien'); };
 
 let detallando = null, entradaNativa = 'f-camara', textoCamara = '', alElegirDetalle = null; // una sola comprobación a la vez
 // Foto de cerca de un detalle, con la cámara elegida en Ajustes. null si se cancela.
@@ -2692,7 +2739,7 @@ function pintaAvisos(caja, m, alMarcar) {
     nodos.push(el('p', { textContent: v.mira }));
     if (!m.revisada && !fecha && v.senal === 'si') nodos.push(el('p', { textContent: v.gemini ? T('Gemini cree verlo en tus fotos. Confírmalo antes de darlo por hecho.') : T('Por lo que pone en la ficha, parece esa. Confírmalo antes de darlo por hecho.') }));
     if (!m.revisada && v.senal === 'leida') nodos.push(el('p', { textContent: T('En tus fotos Gemini ha visto la corriente, pero un detalle así se le puede escapar.') }));
-    if (v.euros) nodos.push(el('p', {}, el('strong', { textContent: T`La valiosa ronda los ${importe(...v.euros)}` }), ' ' + T('si está bien conservada.')));
+    if (v.euros) nodos.push(el('p', {}, el('strong', { textContent: T`La valiosa ronda los ${importe(...v.euros)}` }), ' ' + T('si está bien conservada.') + (deDudar(v) ? ' ' + T('Es una cifra demasiado alta para fiarse sin comprobarla.') : '')));
     if (v.ojo) nodos.push(el('p', { textContent: v.ojo }));
     nodos.push(el('p', { className: 'origen' }, ...(v.gemini ? [T('Lo dice Gemini y no está contrastado. Búscalo en Numista antes de fiarte.')] : [T('Precio y datos orientativos, según') + ' ', el('a', { href: v.fuente, target: '_blank', rel: 'noopener', textContent: new URL(v.fuente).hostname.replace(/^www\./, '') }), '.'])));
   }
@@ -2720,6 +2767,36 @@ function pintaAvisos(caja, m, alMarcar) {
   caja.replaceChildren(...nodos);
 }
 
+/* ========== Precios que no cuadran ========== */
+// Topes en euros, altos a propósito: no tasan, solo avisan de una cifra disparatada. Las piezas antiguas o anteriores a 1900 llegan a diez veces más.
+const TOPES = { comun: 100, poco_comun: 500, escasa: 3000, rara: 30000, muy_rara: 100000 }, TOPE_SIN_RAREZA = 3000, TOPE_MAXIMO = 100000;
+const PISOS = { rara: 3, muy_rara: 10 }, SIN_PESAR = { oro: 10000, plata: 500 }, MARGEN = 3;
+// Por qué no hay que fiarse del precio que ha puesto Gemini. Vacío si cuadra o si lo ha escrito el usuario.
+function precioRaro(m) {
+  const p = m.precio_origen && leePrecio(m.precio);
+  if (!p) return '';
+  const nombre = RAREZAS[m.rareza];
+  if (p[1] < PISOS[m.rareza] && !esMedalla(m)) return T`Es muy poco para una pieza «${nombre}». El precio o la rareza están mal.`;
+  const anio = anioBusqueda(m), vieja = m.tipo === 'antigua' || (anio && Number(anio) < 1900);
+  const tope = Math.min((TOPES[m.rareza] || TOPE_SIN_RAREZA) * (vieja ? 10 : 1), TOPE_MAXIMO);
+  if (p[1] <= tope) return '';
+  // El metal y las variantes valiosas explican que una pieza común valga mucho.
+  const x = metalDe(m), metal = !x ? 0 : x.lleva ? Math.max(...x.lleva.map(k => SIN_PESAR[k])) : (x.euros || 0) * MARGEN;
+  const variante = m.revisada === 'si' ? Math.max(0, ...avisosDe(m).map(v => v.euros ? v.euros[1] * MARGEN : 0)) : 0;
+  if (p[1] <= Math.max(metal, variante)) return '';
+  if (nombre && m.rareza !== 'muy_rara') return T`Es demasiado para una pieza «${nombre}». El precio o la rareza están mal.`;
+  return p[1] > TOPE_MAXIMO ? T('Muy pocas monedas del mundo se han vendido por tanto.') : T('Es mucho dinero, y Gemini no sabe decir si es rara.');
+}
+const verPrecio = m => verCifras(m.precio) + (precioRaro(m) ? ` (${T('dudoso')})` : '');
+function pintaPrecioRaro(caja, m) {
+  const motivo = precioRaro(m), ventas = motivo && enlaces(m)[3];
+  caja.hidden = !motivo;
+  if (motivo) caja.replaceChildren(el('h3', { textContent: T('Este precio no cuadra') }), el('p', {}, T`Gemini la valora en ${verCifras(m.precio)}.` + ' ' + motivo),
+    el('p', {}, el('strong', { textContent: T('No compres ni vendas con esta cifra.') }), ' ' + T('Mira antes por cuánto se han vendido otras iguales.')),
+    ventas ? el('a', { className: 'boton', href: ventas[1], target: '_blank', rel: 'noopener', textContent: T('Ver vendidas en eBay') }) : null,
+    el('p', { className: 'origen', textContent: T('Si escribes tú el precio, este aviso se quita.') }));
+}
+
 /* ========== Ficha editable (nueva y detalle) ========== */
 // Lo que se enseña en cada campo y lo que se guarda al escribirlo.
 const verCampo = (c, m) => c.cifra ? verCifras(m[c.id]) : c.id === 'pais' ? verPais(m) : c.id === 'anio' ? verAnio(m.anio) : c.id === 'composicion' ? verComposicion(m) : c.id === 'canto' ? verCanto(m) : c.id === 'variante' ? verVariante(m.variante) : m[c.id];
@@ -2739,9 +2816,12 @@ function pintaFicha(caja, m, alCambiar) {
   const filaGrados = calculo(T('Según el estado')), filaMetal = calculo(T('Valor del metal')), notaMedidas = el('p', { className: 'suave' }), aviso = el('p', { className: 'confianza', role: 'status' });
   aviso.dataset.nivel = 'media'; notaMedidas.style.marginTop = '10px';
   // Todo lo que se calcula a partir de otros campos: se repinta al cambiar cualquiera.
-  const mira = el('div', { className: 'mira' }), remarca = () => { pintaFicha(caja, m, alCambiar); alCambiar(); };
+  const mira = el('div', { className: 'mira' }), remarca = () => { pintaFicha(caja, m, alCambiar); alCambiar(); }, precioMal = el('div', { className: 'mira mal' });
+  let filaPrecio = null;
   const pintaCalculos = () => {
     pintaAvisos(mira, m, remarca);
+    pintaPrecioRaro(precioMal, m);
+    if (filaPrecio) filaPrecio.classList.toggle('dudoso', !precioMal.hidden);
     const l = leeGrados(m.precios_estado), g = gradoDe(m.estado), x = metalDe(m), a = autos(m), p = leePrecio(m.precio);
     filaGrados.hidden = !l.length;
     filaGrados.lastChild.replaceChildren(...l.map(([k, min, max]) => el('div', { className: 'grado' + (g && g.grado === k ? ' mia' : '') },
@@ -2764,7 +2844,7 @@ function pintaFicha(caja, m, alCambiar) {
     p.dataset.nivel = m.confianza; nodos.push(p);
   }
   if (m.modelo) nodos.push(el('p', { className: 'suave', textContent: m !== borrador.moneda || !tardanza ? T`Identificada con ${nombreModelo(m.modelo)}.` : tardanza === 1 ? T`Identificada con ${nombreModelo(m.modelo)} en 1 segundo.` : T`Identificada con ${nombreModelo(m.modelo)} en ${tardanza} segundos.` }));
-  nodos.push(aviso, mira, ficha);
+  nodos.push(aviso, precioMal, mira, ficha, el('p', { className: 'suave cuidado', textContent: T('No la limpies ni la frotes: casi siempre pierde valor, y no se puede deshacer.') }));
   const ocultos = [], origen = el('p', { className: 'origen' });
   // Si es un euro, la composición sale de la norma, salvo que la hayas escrito tú.
   let eraEuro = !!claveEuro(m);
@@ -2809,6 +2889,7 @@ function pintaFicha(caja, m, alCambiar) {
       m.campos_dudosos = m.campos_dudosos.filter(x => x !== c.id);
       campo.classList.remove('dudoso');
       if (c.id === 'pais') m.pais_en = '';
+      if (c.id === 'precio' || c.id === 'rareza') m[c.id + '_origen'] = '';
       if (c.id === 'composicion') { m.composicion_origen = ''; origen.textContent = ''; }
       if (c.tecnico) m.automaticos = [...autos(m)].filter(k => k !== c.id).join(' ');
       if (['tipo', 'pais', 'denominacion', 'anio'].includes(c.id)) { actualizaComposicion(); actualizaMedidas(); }
@@ -2822,7 +2903,7 @@ function pintaFicha(caja, m, alCambiar) {
     campo.append(el('label', { htmlFor: control.id }, c.nombre, el('span', { className: 'duda', textContent: T('sin confirmar') })), control);
     if ((c.id === 'precio' || c.id === 'rareza') && m[c.id + '_origen']) {
       const nota = el('p', { className: 'origen', textContent: c.id !== 'precio' ? T('Estimación de Gemini.') : m.valorada ? T`Estimación de Gemini del ${fecha(m.valorada)}, solo orientativa. Compárala con las vendidas en eBay.` : T('Estimación de Gemini, solo orientativa. Compárala con las vendidas en eBay.') });
-      control.addEventListener('input', () => { m[c.id + '_origen'] = ''; nota.remove(); });
+      control.addEventListener('input', () => nota.remove());
       campo.append(nota);
     }
     if (c.id === 'composicion') { origen.textContent = ORIGENES[m.composicion_origen] || ''; campo.append(origen); }
@@ -2830,7 +2911,7 @@ function pintaFicha(caja, m, alCambiar) {
     campo.hidden = c.id !== 'tipo' && !m[c.id] && !BASICOS[m.tipo].includes(c.id);
     if (campo.hidden) ocultos.push(campo);
     (c.tecnico ? medidas : ficha).append(campo);
-    if (c.id === 'precio') ficha.append(filaGrados, filaMetal);
+    if (c.id === 'precio') { filaPrecio = campo; ficha.append(filaGrados, filaMetal); }
   }
   const seccionMedidas = el('div', { hidden: !TECNICOS.some(k => m[k]) }, el('h2', { textContent: T('Medidas y tirada') }), medidas, notaMedidas);
   if (seccionMedidas.hidden) ocultos.push(seccionMedidas);
@@ -2883,7 +2964,7 @@ function pintaIdentificar() {
   const hayFoto = CARAS.some(c => borrador.fotos[c]), m = borrador.moneda;
   pintaCaras();
   $('sin-clave').hidden = !!ajuste.lee('clave');
-  $('id-ayuda').hidden = hayFoto || !!m || !!enCurso;
+  $('id-ayuda').hidden = $('id-limpiar').hidden = hayFoto || !!m || !!enCurso;
   $('b-identificar').disabled = !hayFoto || !!enCurso;
   $('b-identificar').textContent = !m ? T('Identificar') : vista && rapidez() !== 'high' ? T('Mirarla otra vez, más a fondo') : T('Identificar de nuevo');
   $('b-identificar').classList.toggle('primario', !m);
@@ -3531,10 +3612,10 @@ function pintaFiltros() {
   const grupos = new Map(), base = piezasEn(carpetaActual()), cuenta = f => base.filter(f).length;
   for (const m of monedas) { const h = huella(m); if (h) grupos.set(h, [...(grupos.get(h) || []), m]); }
   repetidas = new Set([...grupos.values()].flatMap(g => g.filter(m => iguales(m, g).length)).map(m => m.id));
-  const nMirar = cuenta(porMirar), nRep = cuenta(m => repetidas.has(m.id)); // se buscan en toda la colección, aunque estén en carpetas distintas
+  const nMirar = cuenta(porMirar), nPrecios = cuenta(precioRaro), nRep = cuenta(m => repetidas.has(m.id)); // se buscan en toda la colección, aunque estén en carpetas distintas
   rellena($('o-orden'), Object.entries(ORDENES).map(([k, v]) => [k, v[0]]));
   $('o-orden').value = ordenActual();
-  rellena($('o-ver'), [['', T('Todas')], ['favoritas', T`Favoritas (${cuenta(m => m.favorita)})`], ...(nMirar ? [['mirar', T`Por mirar bien (${nMirar})`]] : []), ...(nRep ? [['repetidas', T`Repetidas (${nRep})`]] : []),
+  rellena($('o-ver'), [['', T('Todas')], ['favoritas', T`Favoritas (${cuenta(m => m.favorita)})`], ...(nMirar ? [['mirar', T`Por mirar bien (${nMirar})`]] : []), ...(nPrecios ? [['precios', T`Precios por comprobar (${nPrecios})`]] : []), ...(nRep ? [['repetidas', T`Repetidas (${nRep})`]] : []),
     ...Object.entries(TIPOS).map(([k, t]) => [k, t, cuenta(m => m.tipo === k)]).filter(x => x[2]).map(([k, t, n]) => [k, `${t} (${n})`])]);
   const paises = porLugar(base), sin = paises.filter(l => l.k === '-');
   rellena($('o-pais'), [['', T('Todos')], ...paises.filter(l => l.k !== '-').sort((a, b) => a.nombre.localeCompare(b.nombre, IDIOMA)).map(l => [l.k, `${l.nombre} (${l.n})`]), ...sin.map(l => [l.k, T`Sin país (${l.n})`])]);
@@ -3623,7 +3704,8 @@ function capsula(m, extra) {
 }
 function sumaPrecios(lista) {
   const l = lista.map(m => leePrecio(m.precio)).filter(Boolean), suma = i => l.reduce((t, p) => t + p[i], 0);
-  return l.length ? { valor: importe(suma(0), suma(1)), parcial: l.length < lista.length && [l.length, lista.length] } : null;
+  const raros = lista.filter(precioRaro).length;
+  return l.length ? { valor: importe(suma(0), suma(1)), parcial: l.length < lista.length && [l.length, lista.length], ojo: !raros ? '' : '. ' + (raros === 1 ? T('Ojo: 1 precio no cuadra') : T`Ojo: ${raros} precios no cuadran`) } : null;
 }
 // Metal puro de una lista de piezas. "sin": llevan oro o plata, pero no se puede calcular. "dudas": además, las que no tienen composición, que podrían llevarlo.
 function sumaMetal(lista) {
@@ -3637,6 +3719,7 @@ function pintaValores(vis) {
   if (carpeta) $('valores').removeAttribute('href'); else $('valores').href = '#resumen'; // el resumen es de toda la colección
   $('total').textContent = total ? total.valor : T('Sin precios');
   $('total-nota').textContent = total ? total.parcial ? T`Orientativo, contando ${total.parcial[0]} de ${total.parcial[1]} piezas` : T('Orientativo') : T('Ninguna tiene precio estimado');
+  if (total) $('total-nota').append(total.ojo);
   $('fundida').textContent = metal.n ? importe(metal.euros) : metal.dudas ? T('Sin datos') : importe(0);
   $('fundida-nota').textContent = [metal.n ? T`${gramosDe(metal.g)}, en ${metal.n} de ${cuantas(vis.length)}.` : metal.dudas ? '' : T('Ninguna lleva oro ni plata.'),
     !metal.dudas ? '' : metal.dudas === 1 ? T('A 1 le falta el metal o el peso.') : T`A ${metal.dudas} les falta el metal o el peso.`].filter(Boolean).join(' ');
@@ -3644,7 +3727,7 @@ function pintaValores(vis) {
 function pintaLista() {
   const q = normaliza($('buscar').value).split(/\s+/).filter(Boolean), ver = $('o-ver').value, pais = $('o-pais').value, orden = ordenActual();
   const base = piezasEn(carpetaActual()), vis = ordena(base.filter(m => {
-    if (ver === 'favoritas' ? !m.favorita : ver === 'mirar' ? !porMirar(m) : ver === 'repetidas' ? !repetidas.has(m.id) : ver && m.tipo !== ver) return false;
+    if (ver === 'favoritas' ? !m.favorita : ver === 'mirar' ? !porMirar(m) : ver === 'precios' ? !precioRaro(m) : ver === 'repetidas' ? !repetidas.has(m.id) : ver && m.tipo !== ver) return false;
     if (pais && lugarDe(m).k !== pais) return false;
     const t = normaliza([...IDS.filter(i => !TECNICOS.includes(i)).map(i => m[i]), RAREZAS[m.rareza] || '', m.inscripciones, ...(IDIOMA === 'es' ? [] : [verPais(m), verComposicion(m), verAnio(m.anio), verVariante(m.variante), TIPOS[m.tipo] || ''])].join(' '));
     return q.every(p => t.includes(p));
@@ -3667,7 +3750,7 @@ function pintaLista() {
   pintaPagado(vis);
   pintaFaltan('coleccion', orden.startsWith('precio') || orden === 'rareza');
   $('b-csv').disabled = !monedas.length; $('b-json').disabled = !monedas.length && !series.length;
-  const extra = m => ver === 'mirar' ? puedeValer(m) : orden.startsWith('precio') ? verCifras(m.precio) || T('Sin precio') : orden === 'rareza' ? RAREZAS[m.rareza] || T('Rareza sin datos') : '';
+  const extra = m => ver === 'mirar' ? puedeValer(m) : ver === 'precios' || orden.startsWith('precio') ? verPrecio(m) || T('Sin precio') : orden === 'rareza' ? RAREZAS[m.rareza] || T('Rareza sin datos') : '';
   $('lista').hidden = monedas.length && !vis.length;
   $('lista').replaceChildren(...(monedas.length ? vis.map(m => el('div', { className: 'pieza' },
     el('a', { className: 'moneda' + (elegidas && elegidas.has(m.id) ? ' elegida' : ''), href: '#moneda/' + m.id, onclick: e => {
@@ -3684,7 +3767,7 @@ function pintaLista() {
 }
 // Compara solo las piezas que tienen las dos cifras, para no mezclar.
 function pintaPagado(vis) {
-  const con = vis.map(m => [cantidad(m.pagado), leePrecio(m.precio)]).filter(x => x[0] !== null), ambos = con.filter(x => x[1]);
+  const con = vis.map(m => [cantidad(m.pagado), !precioRaro(m) && leePrecio(m.precio)]).filter(x => x[0] !== null), ambos = con.filter(x => x[1]);
   const gasto = l => conEuro(euros(Math.round(l.reduce((t, x) => t + x[0], 0) * 100) / 100)), valor = i => ambos.reduce((t, x) => t + x[1][i], 0);
   $('pagado').hidden = !con.length;
   if (!con.length) return;
@@ -3759,7 +3842,7 @@ async function pintaResumen() {
   if (vistaActual() !== 'resumen') return;
   $('r-vacio').hidden = !!monedas.length; $('r-datos').hidden = !monedas.length;
   const total = sumaPrecios(monedas), dato = (a, b) => el('div', { className: 'dato' }, el('span', { textContent: a }), el('span', { textContent: b }));
-  $('r-valor').replaceChildren(el('strong', { textContent: total ? total.valor : T('Sin precios') }), total ? total.parcial ? T`Valor orientativo, contando ${total.parcial[0]} de ${total.parcial[1]} piezas` : T('Valor orientativo') : T('Ninguna pieza tiene todavía un precio estimado'));
+  $('r-valor').replaceChildren(el('strong', { textContent: total ? total.valor : T('Sin precios') }), total ? total.parcial ? T`Valor orientativo, contando ${total.parcial[0]} de ${total.parcial[1]} piezas` : T('Valor orientativo') : T('Ninguna pieza tiene todavía un precio estimado'), total ? total.ojo : '');
   const lugares = porLugar(monedas), paises = lugares.filter(l => l.k !== '-').length, antigua = ordena(monedas.filter(m => anioOrden(m) !== null), 'anio')[0];
   const pagos = monedas.map(m => cantidad(m.pagado)).filter(x => x !== null);
   $('r-cifras').replaceChildren(dato(T('Piezas'), String(monedas.length)), dato(T('Países o emisores'), String(paises)), ...(antigua ? [dato(T('La más antigua'), titulo(antigua))] : []),
@@ -3774,8 +3857,9 @@ async function pintaResumen() {
     $(id).hidden = !lista.length;
     $(id).lastChild.replaceChildren(...lista.slice(0, MEJORES).map(m => el('div', { className: 'pieza' }, el('a', { className: 'moneda', href: '#moneda/' + m.id }, ...capsula(m, extra(m))))));
   };
+  mejores('r-precios', ordena(monedas.filter(precioRaro), 'precio'), verPrecio);
   mejores('r-mirar', ordena(monedas.filter(porMirar), 'recientes'), puedeValer);
-  mejores('r-valiosas', ordena(monedas.filter(m => medio(m) > 0), 'precio'), m => verCifras(m.precio));
+  mejores('r-valiosas', ordena(monedas.filter(m => medio(m) > 0), 'precio'), verPrecio);
   mejores('r-raras', ordena(monedas.filter(m => rareza(m) >= NIVEL_RAREZA.indexOf('escasa')), 'rareza'), m => RAREZAS[m.rareza]);
 }
 const conResto = (l, max, sep) => l.slice(0, max).join(sep) + (l.length > max ? T` y ${l.length - max} más` : '');
@@ -4462,6 +4546,125 @@ $('b-borrar').onclick = intenta(async () => {
   toast(T('Borrada'));
 });
 
+/* ========== Leer una copia ========== */
+const TROZO = 4 * 1048576, MAX_PIEZA_MB = 64, MAX_CSV_MB = 50, MAX_COMPARTIR_MB = 50;
+// Lee una copia JSON por trozos y entrega las piezas de una en una: con cientos de fotos no cabe entera en la memoria del móvil.
+// Devuelve cuántas piezas hay (null si no hay ninguna lista "monedas") y el resto de lo que lleve el archivo.
+async function leeCopia(archivo, alLeer, avanza = () => {}, senal) {
+  const deco = new TextDecoder(), resto = new Map();
+  let t = '', i = 0, antes = 0, leido = 0, piezas = null;
+  const roto = m => new ErrorApp(T('JSON mal formado'), T`No se puede leer ${archivo.name}: ${m}`);
+  const cortado = () => roto(T('le falta el final, como si la descarga se hubiera cortado.'));
+  const raro = () => i < t.length ? roto(T`hay algo que no debería estar en el carácter ${antes + i + 1}: «${t[i]}».`) : cortado();
+  const mas = async () => {
+    if (leido >= archivo.size) return false;
+    if (senal && senal.aborted) throw new DOMException('', 'AbortError');
+    if (t.length > MAX_PIEZA_MB * 1048576) throw new ErrorApp(T('Copia no reconocida'), T`Una sola pieza ocupa más de ${MAX_PIEZA_MB} MB. No parece una copia de esta app.`);
+    const fin = Math.min(leido + TROZO, archivo.size);
+    let datos;
+    try { datos = await archivo.slice(leido, fin).arrayBuffer(); } catch (e) { throw new ErrorApp(T('No se puede abrir el archivo'), e.message); }
+    leido = fin;
+    t += deco.decode(datos, { stream: fin < archivo.size });
+    avanza(leido / archivo.size);
+    return true;
+  };
+  const suelta = () => { t = t.slice(i); antes += i; i = 0; };
+  // Siguiente carácter que no sea un espacio. Vacío si se acaba el archivo.
+  const mira = async () => {
+    for (;;) {
+      while (i < t.length && /\s/.test(t[i])) i++;
+      if (i < t.length) return t[i];
+      suelta();
+      if (!await mas()) return '';
+    }
+  };
+  const busca = async (signos, desde) => {
+    for (;;) {
+      signos.lastIndex = desde;
+      const x = signos.exec(t);
+      if (x) return x.index;
+      desde = t.length;
+      if (!await mas()) throw cortado();
+    }
+  };
+  const exige = async c => { if (await mira() !== c) throw raro(); i++; };
+  // El valor que empieza en i, sea lo que sea.
+  const valor = async () => {
+    const c = await mira();
+    suelta();
+    let j = 0, hondo = 0;
+    if (/["{[]/.test(c)) do {
+      const k = await busca(/["{}[\]]/g, j), x = t[k];
+      j = k + 1;
+      if (x === '"') for (let fin = false; !fin; j++) {
+        j = await busca(/"/g, j);
+        let barras = 0;
+        while (t[j - 1 - barras] === '\\') barras++;
+        fin = barras % 2 === 0;
+      } else hondo += x === '{' || x === '[' ? 1 : -1;
+    } while (hondo);
+    else {
+      while ((j = t.search(/[\s,\]}]/)) < 0 && await mas());
+      if (j < 0) throw cortado();
+      if (!j) throw raro();
+    }
+    let v;
+    try { v = JSON.parse(t.slice(0, j)); }
+    catch (e) { throw roto(piezas === null ? e.message : T`la pieza ${piezas + 1} está dañada. ${e.message}`); }
+    i = j;
+    return v;
+  };
+  const lista = async () => {
+    piezas = 0;
+    i++;
+    if (await mira() === ']') { i++; return; }
+    for (;;) {
+      await alLeer(await valor(), piezas);
+      piezas++;
+      if (await mira() === ']') { i++; return; }
+      await exige(',');
+    }
+  };
+  if (await mira() === '[') await lista();
+  else {
+    await exige('{');
+    if (await mira() === '}') i++;
+    else for (;;) {
+      if (await mira() !== '"') throw raro();
+      const clave = await valor();
+      await exige(':');
+      if (clave === 'monedas' && await mira() === '[') await lista(); else resto.set(clave, await valor());
+      if (await mira() === '}') { i++; break; }
+      await exige(',');
+    }
+  }
+  if (await mira()) throw raro();
+  return { piezas, resto };
+}
+// Aviso con lo que lleva hecho una tarea larga, que se puede cancelar. Si acaba enseguida, no llega a salir.
+let obra = null;
+function empiezaObra(tituloTxt) {
+  const control = new AbortController(), d = $('dialogo'), frase = el('span', { role: 'status' });
+  let abierto = false;
+  const alCerrar = () => { abierto = false; control.abort(); };
+  const reloj = setTimeout(() => {
+    dialogo(tituloTxt, el('div', { className: 'cargando' }, el('div', { className: 'giro' }), frase), [el('button', { textContent: T('Cancelar'), onclick: cierraDialogo })]);
+    abierto = true;
+    d.addEventListener('close', alCerrar, { once: true });
+  }, 300);
+  return obra = {
+    senal: control.signal,
+    di: t => { if (frase.textContent !== t) frase.textContent = t; },
+    // Espera a que se cierre de verdad, para no cerrar sin querer el diálogo siguiente.
+    acaba: async () => {
+      clearTimeout(reloj); obra = null;
+      if (!abierto) return;
+      d.removeEventListener('close', alCerrar); abierto = false;
+      await new Promise(ok => { d.addEventListener('close', ok, { once: true }); d.close(); });
+    }
+  };
+}
+
 /* ========== Exportar ========== */
 const COPIA_PIEZAS = 5, COPIA_DIAS = 30, APLAZA_DIAS = 7, DIA_MS = 86400000;
 const sinCopia = lista => { const ultima = ajuste.lee('copia'); return lista.filter(m => !ultima || (m.actualizada || m.creada || '') > ultima); };
@@ -4480,24 +4683,38 @@ function pintaCopia() {
 $('b-copia').onclick = () => $('b-json').click();
 $('b-copia-luego').onclick = () => { ajuste.pon('copia_luego', String(Date.now() + APLAZA_DIAS * DIA_MS)); pintaCopia(); };
 const COLUMNAS = ['id', ...IDS, 'favorita', 'precio_origen', 'rareza_origen', 'precios_estado', 'automaticos', 'valorada', 'completada', 'composicion_origen', 'pais_en', 'confianza', 'modelo', 'inscripciones', 'idioma', 'revisada', 'creada', 'actualizada'];
-function ofreceArchivo(partes, tipo, extension, alGuardar = () => {}) {
+function ofreceArchivo(partes, tipo, extension, alGuardar = () => {}, nota = '') {
   const nombre = `monedas-${new Date().toLocaleDateString('sv')}.${extension}`;
   const archivo = new File(partes, nombre, { type: tipo }), url = URL.createObjectURL(archivo);
   const botones = [el('a', { className: 'boton primario', href: url, download: nombre, textContent: T('Descargar'), onclick: () => alGuardar() })];
-  if (navigator.canShare && navigator.canShare({ files: [archivo] })) botones.push(el('button', { textContent: T('Compartir o guardar en…'),
+  const comparte = navigator.canShare && navigator.canShare({ files: [archivo] }), pesa = archivo.size > MAX_COMPARTIR_MB * 1048576; // Chrome no comparte más de 50 MB
+  if (comparte && !pesa) botones.push(el('button', { textContent: T('Compartir o guardar en…'),
     onclick: () => navigator.share({ files: [archivo] }).then(alGuardar).catch(e => { if (e.name !== 'AbortError') avisaError(new ErrorApp(T('No se ha podido compartir'), e.message)); }) }));
   botones.push(el('button', { textContent: T('Cerrar'), onclick: cierraDialogo }));
-  dialogo(T('Copia lista'), `${nombre} (${megas(archivo.size)} MB)`, botones);
+  dialogo(T('Copia lista'), el('div', {}, ...[`${nombre} (${megas(archivo.size)} MB)`, nota, comparte && pesa ? T('Pesa demasiado para compartirla desde aquí. Descárgala y súbela después a Drive desde la carpeta de descargas.') : ''].filter(Boolean).map(textContent => el('p', { textContent }))), botones);
   $('dialogo').addEventListener('close', () => setTimeout(() => URL.revokeObjectURL(url), 60000), { once: true });
 }
 $('b-json').onclick = intenta(async () => {
+  if (obra) return;
   const ahora = new Date().toISOString(), partes = [`{"app":"monedas","version":1,"exportada":${JSON.stringify(ahora)},"series":${JSON.stringify(series)},"carpetas":${JSON.stringify(carpetas)},"monedas":[`];
-  for (const [i, m] of (await leeMonedas()).entries()) {
-    const f = await leeFotos(m.id), { mini, ...datos } = m;
-    partes.push(new Blob([(i ? ',' : '') + JSON.stringify({ ...datos, fotos: { anverso: (f && f.anverso) || null, reverso: (f && f.reverso) || null } })]));
-  }
-  partes.push(']}');
-  ofreceArchivo(partes, 'application/json', 'json', () => apuntaCopia(ahora));
+  const o = empiezaObra(T('Preparando la copia')), cuantasFotos = f => f ? CARAS.filter(c => fotoValida(f[c])).length : 0;
+  let lista, fotos = 0, piezas, leidas = 0;
+  try {
+    lista = await leeMonedas();
+    for (const [i, m] of lista.entries()) {
+      if (o.senal.aborted) return;
+      o.di(T`${i + 1} de ${cuantas(lista.length)}`);
+      const f = await leeFotos(m.id), { mini, ...datos } = m;
+      fotos += cuantasFotos(f);
+      partes.push(new Blob([(i ? ',' : '') + JSON.stringify({ ...datos, fotos: { anverso: (f && f.anverso) || null, reverso: (f && f.reverso) || null } })]));
+    }
+    partes.push(']}');
+    // Se vuelve a leer igual que al importarla, para no dar por buena una copia que luego no se pueda recuperar.
+    ({ piezas } = await leeCopia(new File(partes, 'monedas.json'), d => { leidas += cuantasFotos(d.fotos); }, x => o.di(T`Comprobando que se puede recuperar: ${Math.round(x * 100)} %`), o.senal));
+  } catch (e) { if (e.name === 'AbortError') return; throw e; }
+  finally { await o.acaba(); }
+  if (piezas !== lista.length || leidas !== fotos) throw new ErrorApp(T('La copia no ha salido bien'), T`Tenía que llevar ${lista.length} piezas y ${fotos} fotos, y se leen ${piezas} y ${leidas}. Vuelve a intentarlo.`);
+  ofreceArchivo(partes, 'application/json', 'json', () => apuntaCopia(ahora), T`Comprobada: se pueden recuperar ${cuantas(piezas)} y ${fotos === 1 ? T('1 foto') : T`${fotos} fotos`}.`);
 });
 $('b-csv').onclick = intenta(async () => {
   // El apóstrofo evita que una hoja de cálculo interprete el texto como fórmula; se quita al importar.
@@ -4532,27 +4749,21 @@ const fechaValida = f => { const d = new Date(texto(f) || NaN); return isNaN(d) 
 
 $('b-importar').onclick = () => $('f-importar').click();
 $('f-importar').onchange = intenta(async ev => {
-  const archivo = ev.target.files[0];
-  if (!archivo) return;
-  if (archivo.size > MAX_COPIA_MB * 1048576) { ev.target.value = ''; throw new ErrorApp(T('Copia demasiado grande'), T`El archivo ocupa más de ${MAX_COPIA_MB} MB y podría bloquear el móvil.`); }
-  const contenido = await archivo.text(), nombre = archivo.name;
+  const archivo = ev.target.files[0], nombre = archivo && archivo.name;
+  if (!archivo || obra) return;
+  const esJson = /^\ufeff?\s*[{[]/.test(await archivo.slice(0, 4096).text());
+  if (!esJson && archivo.size > MAX_CSV_MB * 1048576) { ev.target.value = ''; throw new ErrorApp(T('Archivo demasiado grande'), T`No es una copia en JSON, y un CSV de más de ${MAX_CSV_MB} MB podría bloquear el móvil.`); }
+  const filas = esJson ? null : await archivo.text();
   ev.target.value = '';
-  const esJson = /^\ufeff?\s*[{[]/.test(contenido);
-  let filas, seriesArchivo = [], carpetasArchivo = [];
-  if (esJson) {
-    let j;
-    try { j = JSON.parse(contenido.replace(/^\ufeff/, '')); } catch (e) { throw new ErrorApp(T('JSON mal formado'), T`No se puede leer ${nombre}: ${e.message}`); }
-    filas = Array.isArray(j) ? j : j.monedas;
-    if (!Array.isArray(filas)) throw new ErrorApp(T('JSON no reconocido'), T('El archivo no contiene una lista "monedas".'));
-    if (Array.isArray(j.carpetas)) carpetasArchivo = nuevasCarpetas(j.carpetas).slice(0, MAX_CARPETAS);
-    // Gana la versión más reciente de cada serie.
-    if (Array.isArray(j.series)) seriesArchivo = j.series.map(limpiaSerie).filter(x => x && !series.some(y => y.id === x.id && y.actualizada >= x.actualizada)).slice(0, MAX_SERIES);
-  } else filas = leeCsv(contenido);
+  // Se recorre dos veces: la primera para saber qué trae, sin guardar las fotos en memoria, y la segunda para importarlo.
+  const recorre = esJson ? (hace, avanza, senal) => leeCopia(archivo, hace, avanza, senal)
+    : async (hace, avanza, senal) => { const l = leeCsv(filas); for (const [n, d] of l.entries()) { if (senal.aborted) throw new DOMException('', 'AbortError'); await hace(d, n); } return { piezas: l.length, resto: new Map() }; };
+  let seriesArchivo = [], carpetasArchivo = [];
 
   const actuales = new Map((await leeMonedas()).map(m => [m.id, m]));
-  const vistos = new Set(), nuevas = [], cambios = []; let omitidas = 0;
-  for (const d of filas) {
-    if (!d || typeof d !== 'object' || Array.isArray(d)) { omitidas++; continue; }
+  const vistos = new Set(), entran = new Map(); let nuevas = 0, cambios = 0, omitidas = 0;
+  const estudia = (d, n) => {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) { omitidas++; return; }
     let id = /^[\w-]{1,64}$/.test(texto(d.id)) ? texto(d.id) : nuevoId();
     if (vistos.has(id)) id = nuevoId();
     vistos.add(id);
@@ -4561,8 +4772,8 @@ $('f-importar').onchange = intenta(async ev => {
     const base = esJson ? Object.fromEntries([...PROPIOS, 'variante', ...TECNICOS, 'precios_estado', 'automaticos', 'completada', 'pistas', 'revisada'].map(k => [k, previa && previa[k]])) : previa;
     const m = { ...limpia({ ...base, ...d }), id,
       creada: fechaValida(d.creada) || (previa && previa.creada) || ahora, actualizada: fechaValida(d.actualizada) || ahora };
-    const f = esJson && d.fotos ? { anverso: fotoValida(d.fotos.anverso), reverso: fotoValida(d.fotos.reverso) } : null;
-    if (!previa) { nuevas.push([m, f || {}]); continue; }
+    const conFotos = esJson && !!d.fotos;
+    if (!previa) { nuevas++; entran.set(n, [m, true]); return; }
     // Lo que se ha cambiado en la hoja de cálculo ya no es una estimación de Gemini.
     if (!esJson) {
       for (const k of ['precio', 'rareza']) if (m[k] !== texto(previa[k])) m[k + '_origen'] = '';
@@ -4570,27 +4781,49 @@ $('f-importar').onchange = intenta(async ev => {
     }
     const igual = [...IDS, 'inscripciones', 'confianza', 'favorita', 'revisada'].every(k => texto(m[k]) === texto(previa[k]));
     // JSON: gana la versión más reciente. CSV: gana el archivo, que se suele editar fuera, y se conservan las fotos.
-    if (igual || (esJson && m.actualizada <= previa.actualizada)) { omitidas++; continue; }
-    if (!f) m.mini = previa.mini;
+    if (igual || (esJson && m.actualizada <= previa.actualizada)) { omitidas++; return; }
+    if (!conFotos) m.mini = previa.mini;
     if (!esJson) m.actualizada = ahora;
-    cambios.push([m, f]);
-  }
-  const resumen = T`${nuevas.length} nuevas, ${cambios.length} que sustituyen a las que ya tienes y ${omitidas} omitidas por no aportar cambios o no ser válidas.` + (!seriesArchivo.length ? '' : ' ' + (seriesArchivo.length === 1 ? T('También 1 serie.') : T`También ${seriesArchivo.length} series.`)) + (carpetasArchivo.length ? ' ' + T`Carpetas nuevas: ${carpetasArchivo.length}.` : '');
-  if (!nuevas.length && !cambios.length && !seriesArchivo.length && !carpetasArchivo.length) { dialogo(T('Nada que importar'), resumen, [el('button', { textContent: T('Cerrar'), onclick: cierraDialogo })]); return; }
+    cambios++; entran.set(n, [m, conFotos]);
+  };
+  const lee = empiezaObra(T('Leyendo la copia'));
+  let leida;
+  try { leida = await recorre(estudia, x => lee.di(`${Math.round(x * 100)} %`), lee.senal); }
+  catch (e) { if (e.name === 'AbortError') return; throw e; }
+  finally { await lee.acaba(); }
+  if (leida.piezas === null) throw new ErrorApp(T('JSON no reconocido'), T('El archivo no contiene una lista "monedas".'));
+  const suCarpetas = leida.resto.get('carpetas'), suSeries = leida.resto.get('series');
+  if (Array.isArray(suCarpetas)) carpetasArchivo = nuevasCarpetas(suCarpetas).slice(0, MAX_CARPETAS);
+  // Gana la versión más reciente de cada serie.
+  if (Array.isArray(suSeries)) seriesArchivo = suSeries.map(limpiaSerie).filter(x => x && !series.some(y => y.id === x.id && y.actualizada >= x.actualizada)).slice(0, MAX_SERIES);
+
+  const resumen = T`${nuevas} nuevas, ${cambios} que sustituyen a las que ya tienes y ${omitidas} omitidas por no aportar cambios o no ser válidas.` + (!seriesArchivo.length ? '' : ' ' + (seriesArchivo.length === 1 ? T('También 1 serie.') : T`También ${seriesArchivo.length} series.`)) + (carpetasArchivo.length ? ' ' + T`Carpetas nuevas: ${carpetasArchivo.length}.` : '');
+  if (!entran.size && !seriesArchivo.length && !carpetasArchivo.length) { dialogo(T('Nada que importar'), resumen, [el('button', { textContent: T('Cerrar'), onclick: cierraDialogo })]); return; }
   if (!await confirma(T('¿Importar esta copia?'), resumen, T('Importar'))) return;
   const alDia = esJson && !sinCopia([...actuales.values()]).length && !series.some(x => x.actualizada > ajuste.lee('copia')); // lo que hay ya estaba copiado y lo nuevo viene de una copia
   anotaCarpetas(carpetasArchivo);
   if (seriesArchivo.length) { series = [...seriesArchivo, ...series.filter(y => !seriesArchivo.some(x => x.id === y.id))].slice(0, MAX_SERIES); guardaSeries(); }
-  let hechas = 0, sinFoto = 0;
+  const cuantasEntran = entran.size;
+  let hechas = 0, sinFoto = 0, parada = false;
+  const guarda = empiezaObra(T('Importando'));
   try {
-    for (const [m, f] of [...nuevas, ...cambios]) {
+    if (entran.size) await recorre(async (d, n) => {
+      if (guarda.senal.aborted) throw new DOMException('', 'AbortError');
+      if (!entran.has(n)) return;
+      const [m, conFotos] = entran.get(n);
+      entran.delete(n); // ya no hace falta en memoria
+      const f = conFotos ? { anverso: fotoValida(d.fotos && d.fotos.anverso), reverso: fotoValida(d.fotos && d.fotos.reverso) } : null;
       if (f) for (const c of CARAS) if (f[c]) { try { await cargaImagen(f[c]); } catch { f[c] = null; sinFoto++; } }
       if (f) m.mini = await miniatura(f);
       await guardaMoneda(m, f);
       hechas++;
-    }
-  } catch (e) { e.message += ' ' + T`Se han importado ${hechas} monedas antes del fallo.`; throw e; }
-  finally { await pintaColeccion(); }
+      guarda.di(T`${hechas} de ${cuantas(cuantasEntran)}`);
+    }, () => {}, guarda.senal);
+  } catch (e) {
+    if (e.name !== 'AbortError') { e.message += ' ' + T`Se han importado ${hechas} monedas antes del fallo.`; throw e; }
+    parada = true;
+  } finally { await guarda.acaba(); await pintaColeccion(); }
+  if (parada) { toast(T`Importación parada: ${hechas} de ${cuantas(cuantasEntran)}. Si vuelves a importar la copia, entran las que faltan.`); return; }
   if (alDia && !sinFoto) apuntaCopia(new Date().toISOString());
   toast(T`Monedas importadas: ${hechas}` + (seriesArchivo.length ? '. ' + T`Series: ${seriesArchivo.length}` : '') + (sinFoto ? '. ' + T`Fotos dañadas omitidas: ${sinFoto}` : ''));
 });
